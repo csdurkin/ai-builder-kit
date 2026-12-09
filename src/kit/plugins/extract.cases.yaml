@@ -1,0 +1,90 @@
+# EXTRACT.CASES.YAML
+# Purpose: golden cases for the extract plugin (problem 2: re-typed data; problem 5: portfolio view).
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         data/cases.yaml (case shape)
+# CHANGES: expect.fields scored by the new field_match scorer; expect.flags lists fields that must be flagged for a person
+# Input files and schemas are fixed in data/SPEC.md section 2. Change both together.
+# AUTHORSHIP: drafted by Claude; to be reviewed by Connor.
+
+plugin: extract
+cases:
+  # WASTE TRANSFER NOTES
+  - id: wtn-clean
+    category: waste
+    behaviour: answer
+    input: {file: data/extract/wtn_001.txt, schema: waste_transfer_note}
+    expect:
+      fields: {note_id: "WTN-2026-11-0412", date: "2026-11-03", carrier: "Northline Haulage Ltd",
+               ewc_code: "20 03 01", tonnes: 22.6, destination_site: "Aire Valley 1"}
+      flags: []
+
+  - id: wtn-messy
+    category: waste
+    behaviour: answer
+    input: {file: data/extract/wtn_002.txt, schema: waste_transfer_note}
+    expect:
+      fields: {date: "2026-11-04", ewc_code: "20 03 01", tonnes: 18.4, destination_site: "Aire Valley 2"}
+      flags: []
+
+  - id: wtn-missing-ewc
+    category: waste
+    behaviour: answer
+    input: {file: data/extract/wtn_003.txt, schema: waste_transfer_note}
+    expect:
+      fields: {ewc_code: null}
+      flags: [ewc_code]
+
+  # INVOICES
+  - id: inv-clean
+    category: finance
+    behaviour: answer
+    input: {file: data/extract/inv_001.txt, schema: invoice}
+    expect:
+      fields: {invoice_no: "INV-88213", supplier: "Calder Valves Ltd", po_number: "PO-55120",
+               net_gbp: 4250.00, vat_gbp: 850.00, total_gbp: 5100.00}
+      flags: []
+
+  - id: inv-total-mismatch
+    category: finance
+    behaviour: answer
+    input: {file: data/extract/inv_002.txt, schema: invoice}
+    expect:
+      fields: {net_gbp: 1200.00, vat_gbp: 240.00, total_gbp: 1500.00}
+      flags: [total_gbp]
+
+  # INCIDENT
+  - id: inc-email
+    category: hse
+    behaviour: answer
+    input: {file: data/extract/inc_001.txt, schema: incident}
+    expect:
+      fields: {date: "2026-11-12", site: "Calder Grange", category: first_aid, severity: low,
+               injury: true, riddor_reportable: false}
+      flags: []
+
+  # PROJECT STATUS (problem 5)
+  - id: status-amber-deadline
+    category: pmo
+    behaviour: answer
+    input: {file: data/extract/status_001.txt, schema: project_status}
+    expect:
+      fields: {project: "Turbine overhaul", site: "Medway", rag: amber, update_type: DEADLINE_UPDATE,
+               milestone_date: "2027-02-26"}
+      flags: []
+
+  - id: status-green-milestone
+    category: pmo
+    behaviour: answer
+    input: {file: data/extract/status_002.txt, schema: project_status}
+    expect:
+      fields: {project: "Carbon capture pilot extension", rag: green, update_type: MILESTONE_REACHED}
+      flags: []
+
+  - id: status-red-buried-risk
+    category: pmo
+    behaviour: answer
+    input: {file: data/extract/status_003.txt, schema: project_status}
+    expect:
+      fields: {project: "ERP migration", rag: red, update_type: ISSUE_REPORTED,
+               top_risk: "data migration"}
+      flags: []

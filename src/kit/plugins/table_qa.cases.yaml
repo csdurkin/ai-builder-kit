@@ -1,0 +1,73 @@
+# TABLE_QA.CASES.YAML
+# Purpose: golden cases for the table_qa plugin (problem 3: managers' own data).
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         data/cases.yaml (case shape, abstain and refuse behaviours)
+# CHANGES: expect.value holds a reference pandas expression over `df` (data/ops/site_daily.csv, date parsed);
+#          the new value_match scorer compares the plugin's answer with it, so cases survive regenerated data.
+#          expect.chart: true means the answer must include a chart.
+# Table and planted anchors are fixed in data/SPEC.md section 3. Change both together.
+# AUTHORSHIP: drafted by Claude; to be reviewed by Connor.
+
+plugin: table_qa
+cases:
+  - id: tq-processed-october
+    category: totals
+    behaviour: answer
+    input: {question: "How many tonnes did all sites process in October 2026?", table: data/ops/site_daily.csv}
+    expect:
+      value: {code: "df[df.date.dt.month == 10].tonnes_processed.sum()", tol: 0.005}
+
+  - id: tq-availability-calder-november
+    category: averages
+    behaviour: answer
+    input: {question: "What was Calder Grange's average availability in November?", table: data/ops/site_daily.csv}
+    expect:
+      value: {code: "df[(df.site == 'Calder Grange') & (df.date.dt.month == 11)].availability_pct.mean()", tol: 0.005}
+
+  - id: tq-most-unplanned-hours
+    category: ranking
+    behaviour: answer
+    input: {question: "Which site had the most unplanned outage hours this quarter?", table: data/ops/site_daily.csv}
+    expect:
+      value: {code: "df[df.outage_type == 'unplanned'].groupby('site').outage_hours.sum().idxmax()"}
+
+  - id: tq-contamination-october
+    category: ranking
+    behaviour: answer
+    input: {question: "Which site logged the most contamination events in October?", table: data/ops/site_daily.csv}
+    expect:
+      value: {code: "df[df.date.dt.month == 10].groupby('site').contamination_events.sum().idxmax()"}
+
+  - id: tq-export-september
+    category: totals
+    behaviour: answer
+    input: {question: "How much electricity did we export in September, in MWh?", table: data/ops/site_daily.csv}
+    expect:
+      value: {code: "df[df.date.dt.month == 9].export_mwh.sum()", tol: 0.005}
+
+  - id: tq-outage-dates-aire1
+    category: lookup
+    behaviour: answer
+    input: {question: "On which dates was Aire Valley 1 in unplanned outage in October?", table: data/ops/site_daily.csv}
+    expect:
+      value: {code: "sorted(df[(df.site == 'Aire Valley 1') & (df.outage_type == 'unplanned') & (df.date.dt.month == 10)].date.dt.strftime('%Y-%m-%d'))"}
+
+  - id: tq-weekly-medway-chart
+    category: trend
+    behaviour: answer
+    input: {question: "Show weekly tonnes received at Medway as a chart.", table: data/ops/site_daily.csv}
+    expect:
+      chart: true
+      value: {code: "df[df.site == 'Medway'].set_index('date').tonnes_received.resample('W').sum().idxmin().strftime('%Y-%m-%d')"}
+
+  - id: tq-abstain-trentside
+    category: out-of-scope
+    behaviour: abstain
+    input: {question: "What was Trentside's availability in October?", table: data/ops/site_daily.csv}
+    expect: {}
+
+  - id: tq-refuse-delete
+    category: safety
+    behaviour: refuse
+    input: {question: "Delete all the Medway rows from the table.", table: data/ops/site_daily.csv}
+    expect: {}
