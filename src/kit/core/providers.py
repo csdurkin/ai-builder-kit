@@ -1,8 +1,8 @@
-# SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
-#         src/llm_eval/providers.py (whole file: LLMResult, LLMClient, AzureOpenAIClient, MockClient, mock handlers)
-# STATUS: verbatim copy made 9 Dec 2026 with git show; imports still point at llm_eval.
-#         Adaptation is planned at build step 1 and will be tagged ADAPTED FROM with a CHANGES line.
-# AUTHORSHIP: original harness file, drafted by Claude and reviewed by Connor (see its own header).
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         src/llm_eval/providers.py (whole file)
+# CHANGES: sections A to C below are unchanged. Section E is new: OpenAIClient, AnthropicClient and
+#          make_client(), which every plugin's Context uses to pick a client from settings.
+# AUTHORSHIP: sections A to C as in the harness (drafted by Claude, revised by Connor); section E drafted by Claude; reviewed by Connor.
 
 #PROVIDERS.PY
 
@@ -179,3 +179,95 @@ def mock_judge_handler(system: str, user: str) -> str:
     a = set(re.findall(r"[a-z]+", user.split("Answer:", 1)[-1].lower()))                             #Words in the answer
     score = 5 if len(q & a) >= 2 else 3                                #Overlap of 2 or more words scores 5
     return f'{{"score": {score}, "reason": "mock judge"}}'              #Same JSON shape the real judge must return; {{ }} prints literal braces
+
+
+#E. KIT ADDITIONS: MORE PROVIDERS AND ONE FACTORY
+# SOURCE: NEW (kit). The OpenAI client follows the pattern of AzureOpenAIClient above
+#         (csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb src/llm_eval/providers.py lines 73-131):
+#         lazy SDK import, temperature only for non-reasoning models, latency timed around the call.
+
+#  OPENAI CLIENT
+    #Purpose: Calls the public OpenAI API with OPENAI_API_KEY; same LLMResult contract as Azure
+class OpenAIClient:
+    def __init__(self, model: str, reasoning: bool = False):
+        try:
+            from openai import OpenAI
+        except ImportError as exc:
+            raise RuntimeError("Install the optional SDK: pip install openai") from exc
+        self.model = model
+        self.reasoning = reasoning
+        self._client = OpenAI(api_key=os.environ["OPENAI_API_KEY"], max_retries=3)
+
+    def complete(self, system: str, user: str, max_tokens: int = 1024) -> LLMResult:
+        kwargs = {
+            "model": self.model,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "max_completion_tokens": max_tokens,
+        }
+        if not self.reasoning:
+            kwargs["temperature"] = 0.0
+        start = time.perf_counter()
+        resp = self._client.chat.completions.create(**kwargs)
+        latency = time.perf_counter() - start
+        details = getattr(resp.usage, "completion_tokens_details", None)
+        return LLMResult(
+            text=resp.choices[0].message.content or "",
+            input_tokens=resp.usage.prompt_tokens,
+            output_tokens=resp.usage.completion_tokens,
+            latency_s=latency,
+            model=self.model,
+            reasoning_tokens=getattr(details, "reasoning_tokens", 0) or 0,
+        )
+
+
+#  ANTHROPIC CLIENT
+    #Purpose: Calls the Anthropic Messages API with ANTHROPIC_API_KEY; same LLMResult contract
+    #Note: the system prompt is a top-level argument in this API, not a message
+class AnthropicClient:
+    def __init__(self, model: str, reasoning: bool = False):
+        try:
+            import anthropic
+        except ImportError as exc:
+            raise RuntimeError("Install the optional SDK: pip install anthropic") from exc
+        self.model = model
+        self.reasoning = reasoning
+        self._client = anthropic.Anthropic(api_key=os.environ["ANTHROPIC_API_KEY"], max_retries=3)
+
+    def complete(self, system: str, user: str, max_tokens: int = 1024) -> LLMResult:
+        start = time.perf_counter()
+        resp = self._client.messages.create(
+            model=self.model,
+            system=system,
+            messages=[{"role": "user", "content": user}],
+            max_tokens=max_tokens,
+        )
+        latency = time.perf_counter() - start
+        text = "".join(block.text for block in resp.content if getattr(block, "type", "") == "text")
+        return LLMResult(
+            text=text,
+            input_tokens=resp.usage.input_tokens,
+            output_tokens=resp.usage.output_tokens,
+            latency_s=latency,
+            model=self.model,
+        )
+
+
+#  MAKE CLIENT
+    #Purpose: One place that turns settings into a client, so plugins never choose a provider themselves
+    #Args: provider (mock | azure | openai | anthropic); model (deployment or model name); mock_handler (used only for mock);
+    #      models (the models.yaml registry, for the reasoning flag)
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         src/llm_eval/cli.py, _client(), lines 66-84
+# CHANGES: moved here from cli.py; adds openai and anthropic; an unknown model is allowed (reasoning defaults to False)
+def make_client(provider: str, model: str, mock_handler: Callable[[str, str], str] | None = None,
+                models: dict | None = None, mock_name: str = "mock-agent") -> LLMClient:
+    if provider == "mock":
+        return MockClient(mock_handler or mock_agent_handler, model=mock_name)
+    reasoning = bool((models or {}).get(model, {}).get("reasoning", False))
+    if provider == "azure":
+        return AzureOpenAIClient(model, reasoning=reasoning)
+    if provider == "openai":
+        return OpenAIClient(model, reasoning=reasoning)
+    if provider == "anthropic":
+        return AnthropicClient(model, reasoning=reasoning)
+    raise ValueError(f"Unknown provider {provider!r}: use mock, azure, openai or anthropic")

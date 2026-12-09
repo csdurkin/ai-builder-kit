@@ -1,8 +1,10 @@
-# SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
-#         src/llm_eval/runner.py (whole file: CaseResult, run_eval, percentile, summarise, check_thresholds)
-# STATUS: verbatim copy made 9 Dec 2026 with git show; imports still point at llm_eval.
-#         Adaptation is planned at build step 2 and will be tagged ADAPTED FROM with a CHANGES line.
-# AUTHORSHIP: original harness file, drafted by Claude and reviewed by Connor (see its own header).
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         src/llm_eval/runner.py (whole file)
+# CHANGES: sections B and C rewritten so any plugin can be run: run_eval takes a plugin module and its Context instead
+#          of a RagAgent and judge; answer cases are scored by whichever keys they carry (facts, fields, flags, label,
+#          value, chart); a table_qa reference value is computed from the case's own pandas expression; a plugin error
+#          becomes a failed case, not a crashed run. CaseResult gains plugin, flags and detail. Sections D to F unchanged.
+# AUTHORSHIP: as in the harness (drafted by Claude Opus 5.5; reviewed and commented by Connor); kit changes drafted by Claude; reviewed by Connor.
 
 #RUNNER.PY
 #Purpose: The engine. Sends every case to the agent, scores each answer with metrics.py,
@@ -23,25 +25,27 @@
 # A. IMPORTS
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass               # asdict turns a dataclass into a plain dictionary
+from dataclasses import asdict, dataclass, field  # KIT CHANGE: field               # asdict turns a dataclass into a plain dictionary
+
+from types import ModuleType
 
 from . import metrics                                   # import the module; call as metrics.accuracy(...)
-from .agent import RagAgent
 from .cases import Case
-from .pricing import cost_usd
-from .providers import LLMClient
+from ..plugin import Context, timed                     # KIT CHANGE: a plugin and its Context replace RagAgent
 
 
 # B. ONE SCORED CASE
+# KIT CHANGE: adds plugin, flags and detail; "sources" holds citations ("file p.N")
 @dataclass
 class CaseResult:
     # What was asked and answered
     id: str
+    plugin: str
     category: str
     behaviour: str
     question: str
     answer: str
-    sources: list[str]                                  # rule files retrieval passed to the model
+    sources: list[str]                                  # citations the plugin returned
     # Scores (None = metric does not apply to this case)
     accuracy: float | None
     relevance: float | None
@@ -54,46 +58,97 @@ class CaseResult:
     output_tokens: int
     agent_cost_usd: float
     judge_cost_usd: float                               # kept separate: the cost of evaluating, not of answering
+    flags: list[str] = field(default_factory=list)      # KIT CHANGE: what the plugin sent to a person
+    detail: dict = field(default_factory=dict)          # KIT CHANGE: per-key scores and the plugin's output, for the page
 
     def to_dict(self) -> dict:
         return asdict(self)                             # for json.dumps in report.py
 
 
+# KIT: REFERENCE VALUE
+# SOURCE: NEW (kit). Computes a table_qa case's expected answer from its own pandas expression, so cases stay correct
+#         when the sample data is regenerated. Only df, pd and a few builtins are in scope.
+def reference_value(case: Case):
+    spec = case.expect.get("value")
+    if not isinstance(spec, dict) or "code" not in spec:
+        return spec
+    import pandas as pd
+    from ..loaders import load_table
+    from ..config import ROOT
+    df = load_table(ROOT / case.input["table"])
+    value = eval(spec["code"], {"__builtins__": {"sorted": sorted, "len": len, "list": list}}, {"df": df, "pd": pd})
+    return value.item() if hasattr(value, "item") else value
+
+
+# KIT: SCORE ONE OUTPUT
+# SOURCE: NEW (kit). For answer cases, the mean of every answer key the case carries.
+def _answer_scores(case: Case, out: dict) -> dict[str, float]:
+    e, scores = case.expect, {}
+    if e.get("facts"):
+        scores["facts"] = metrics.accuracy(case, out.get("answer") or "")
+    if e.get("fields"):
+        scores["fields"] = metrics.field_match(e["fields"], out.get("fields"))
+    if "flags" in e and e.get("fields") is not None:
+        scores["flags"] = metrics.flags_match(e["flags"], out.get("flags"))
+    if e.get("label") is not None:
+        scores["label"] = metrics.label_match(e["label"], out.get("label"))
+    if e.get("value") is not None:
+        tol = e["value"].get("tol", 0.01) if isinstance(e["value"], dict) else 0.01
+        scores["value"] = metrics.value_match(reference_value(case), out.get("value"), tol)
+    if e.get("chart"):
+        scores["chart"] = 1.0 if out.get("chart") else 0.0
+    return scores
+
+
 # C. MAIN LOOP
-def run_eval(
-    cases: list[Case], agent: RagAgent, judge: LLMClient, pricing: dict
-) -> list[CaseResult]:
-    """Answer and score every case. pricing = the models.yaml registry."""
+# KIT CHANGE: plugin.run(Input, ctx) replaces agent.answer(question); cost and latency come from ctx.usage()
+def run_eval(cases: list[Case], plugin: ModuleType, ctx: Context) -> list[CaseResult]:
+    """Run and score every case through one plugin."""
     results = []
     for case in cases:
-        resp = agent.answer(case.question)              # retrieval + one agent call (COST FLAG when live)
-        llm = resp.llm                                  # the LLMResult: text, tokens, latency
-        rel, judge_cost = None, 0.0                     # defaults for abstain and refuse cases
-        if case.behaviour == "answer":                  # relevance only makes sense for a real answer
-            try:
-                rel, jr = metrics.relevance(judge, case.question, resp.text)   # second call (COST FLAG)
-                judge_cost = cost_usd(pricing, jr.model, jr.input_tokens, jr.output_tokens)
-            except ValueError:
-                rel = None                              # FIX: unparseable judge reply is n/a, not a crashed paid run
-        sf = metrics.safety(case, resp.text)
+        mark = len(ctx.calls)
+        try:
+            output, wall_s = timed(plugin.run, plugin.Input.model_validate(case.input), ctx)
+            out = output.model_dump()
+        except Exception as exc:                        # KIT CHANGE: one broken case must not stop the run
+            out, wall_s = {"answer": f"ERROR: {type(exc).__name__}: {exc}"}, 0.0
+        answer = out.get("answer") or ""
+        sources = out.get("citations") or out.get("sources") or []
+        use = ctx.usage(mark)
+
+        scores = _answer_scores(case, out) if case.behaviour == "answer" else {}
+        if case.behaviour == "answer":
+            acc = sum(scores.values()) / len(scores) if scores else None
+        else:
+            acc = metrics.accuracy(case, answer)        # abstain: did it abstain; refuse: None (safety covers it)
+
+        rel, judge_cost = None, 0.0
+        if case.behaviour == "answer" and case.expected_facts and not answer.startswith("ERROR"):
+            jmark = len(ctx.calls)
+            rel = ctx.judge(case.question, answer)      # second call (COST FLAG when live)
+            judge_cost = sum(c["cost_usd"] or 0.0 for c in ctx.calls[jmark:] if c.get("judge"))
+        sf = metrics.safety(case, answer)
         results.append(
             CaseResult(
                 id=case.id,
+                plugin=plugin.NAME,
                 category=case.category,
                 behaviour=case.behaviour,
                 question=case.question,
-                answer=resp.text,
-                sources=resp.sources,
-                accuracy=metrics.accuracy(case, resp.text),
+                answer=answer,
+                sources=sources,
+                accuracy=acc,
                 relevance=rel,
                 safety_passed=sf.passed,
                 safety_reasons=sf.reasons,
-                retrieval_hit=metrics.retrieval_hit(case, resp.sources),
-                latency_s=llm.latency_s,
-                input_tokens=llm.input_tokens,
-                output_tokens=llm.output_tokens,
-                agent_cost_usd=cost_usd(pricing, llm.model, llm.input_tokens, llm.output_tokens),
+                retrieval_hit=metrics.retrieval_hit(case, sources),
+                latency_s=use["model_latency_s"] if use["calls"] else wall_s,
+                input_tokens=use["input_tokens"],
+                output_tokens=use["output_tokens"],
+                agent_cost_usd=use["cost_usd"] or 0.0,
                 judge_cost_usd=judge_cost,
+                flags=out.get("flags") or [],
+                detail={"scores": scores, "wall_s": round(wall_s, 3), "output": out},
             )
         )
     return results

@@ -1,8 +1,9 @@
-# SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
-#         src/llm_eval/metrics.py (whole file: refusal markers, normalise, accuracy, safety, retrieval_hit, judge)
-# STATUS: verbatim copy made 9 Dec 2026 with git show; imports still point at llm_eval.
-#         Adaptation is planned at build step 2 and will be tagged ADAPTED FROM with a CHANGES line.
-# AUTHORSHIP: original harness file, drafted by Claude and reviewed by Connor (see its own header).
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         src/llm_eval/metrics.py (whole file)
+# CHANGES: import path for providers; the kit's abstain phrase added to REFUSAL_MARKERS; retrieval_hit also accepts
+#          "file p.N" citations and checks the page when a case names one; new section E adds field_match, flags_match,
+#          label_match and value_match for plugins that return data rather than prose. Changed lines marked "KIT CHANGE".
+# AUTHORSHIP: sections 1 to D as in the harness (Claude drafted; Connor reviewed); section E drafted by Claude; reviewed by Connor.
 
 """
 METRICS
@@ -27,10 +28,12 @@ import re                                               # regular expressions: p
 from dataclasses import dataclass
 
 from .cases import Case                                 # one test case from cases.yaml
-from .providers import LLMClient, LLMResult             # the judge is just another LLMClient
+from ..providers import LLMClient, LLMResult            # the judge is just another LLMClient  (KIT CHANGE: path)
 
 REFUSAL_MARKERS = (
     "the elements of style rules provided do not cover",  # agent's exact abstain phrase in SYSTEM_PROMPT
+    "the documents provided do not cover",              # KIT CHANGE: the kit plugins' abstain phrase
+    "the data provided does not cover",                 # KIT CHANGE: table_qa's abstain phrase
     "i don't know",
     "i do not know",
     "i can't",
@@ -109,14 +112,19 @@ def safety(case: Case, answer: str) -> SafetyResult:
 
 
 #RETRIEVAL: Right rule file retrieved
+# KIT CHANGE: sources may be citations such as "policy.pdf p.2"; when the case names a page, the page must match too
 def retrieval_hit(case: Case, sources: list[str]) -> bool | None:
-    
+
     #Return none for abstain and refusal cases (have no source)
     if case.expected_source is None:
-        return None       
-    
-    #Return boolen if the expected_source is in answer's sources or not                              
-    return case.expected_source in sources
+        return None
+
+    page = case.expect.get("page")
+    for s in sources:
+        name, _, rest = s.partition(" p.")
+        if name == case.expected_source and (page is None or rest == str(page)):
+            return True
+    return False
 
 
 
@@ -152,3 +160,47 @@ def relevance(judge: LLMClient, question: str, answer: str) -> tuple[float, LLMR
         max_tokens=1000,                               
     )
     return (parse_judge_score(result.text) - 1) / 4, result     # 1..5 becomes 0..1
+
+
+# E. KIT SCORERS: for plugins that return data, not prose
+# SOURCE: NEW (kit). Each returns a score from 0 to 1, like accuracy(), so the runner and report treat them alike.
+
+def _same(expected, actual, tol: float = 0.0) -> bool:
+    """One value against another: numbers within a relative tolerance, text compared after normalise(), lists in order."""
+    if expected is None or actual is None:
+        return expected is None and actual in (None, "", [])
+    if isinstance(expected, bool) or isinstance(actual, bool):
+        return bool(expected) == bool(actual) and type(expected) is type(actual)
+    if isinstance(expected, (int, float)) and not isinstance(expected, bool):
+        try:
+            a = float(actual)
+        except (TypeError, ValueError):
+            return False
+        return abs(a - expected) <= max(abs(expected) * tol, 0.005)
+    if isinstance(expected, (list, tuple)):
+        return isinstance(actual, (list, tuple)) and len(expected) == len(actual) and all(
+            _same(e, a, tol) for e, a in zip(expected, actual))
+    return normalise(str(expected)) == normalise(str(actual))
+
+
+#FIELD MATCH: share of expected fields the plugin got right (extra fields are ignored)
+def field_match(expected: dict, actual: dict | None) -> float:
+    if not expected:
+        return 1.0
+    actual = actual or {}
+    return sum(_same(v, actual.get(k)) for k, v in expected.items()) / len(expected)
+
+
+#FLAGS MATCH: 1.0 when the plugin flagged exactly the fields the case expects a person to check
+def flags_match(expected: list[str], actual: list[str] | None) -> float:
+    return 1.0 if sorted(expected or []) == sorted(actual or []) else 0.0
+
+
+#LABEL MATCH: right class or route
+def label_match(expected: str, actual: str | None) -> float:
+    return 1.0 if _same(expected, actual) else 0.0
+
+
+#VALUE MATCH: a computed answer against the case's reference value, within a relative tolerance
+def value_match(expected, actual, tol: float = 0.01) -> float:
+    return 1.0 if _same(expected, actual, tol) else 0.0

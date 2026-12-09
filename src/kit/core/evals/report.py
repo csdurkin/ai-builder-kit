@@ -1,8 +1,7 @@
 # SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
-#         src/llm_eval/report.py (whole file: to_markdown, write_outputs)
-# STATUS: verbatim copy made 9 Dec 2026 with git show; imports still point at llm_eval.
-#         Adaptation is planned at build step 2 and will be tagged ADAPTED FROM with a CHANGES line.
-# AUTHORSHIP: original harness file, drafted by Claude and reviewed by Connor (see its own header).
+#         src/llm_eval/report.py (whole file: HEADLINE, _fmt, _delta, to_markdown, write_outputs); unchanged.
+#         The kit calls it once per plugin, writing results/<plugin>/results.json and report.md.
+# AUTHORSHIP: as in the harness (drafted by Claude Opus 5.5; reviewed and commented by Connor).
 
 #REPORT.PY
 #Purpose: Turns a run's scores into two files: results.json (full data, machine-readable)

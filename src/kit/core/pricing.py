@@ -1,8 +1,6 @@
 # SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
-#         src/llm_eval/pricing.py (whole file: load_models, cost_usd)
-# STATUS: verbatim copy made 9 Dec 2026 with git show; imports still point at llm_eval.
-#         Adaptation is planned at build step 1 and will be tagged ADAPTED FROM with a CHANGES line.
-# AUTHORSHIP: original harness file, drafted by Claude and reviewed by Connor (see its own header).
+#         src/llm_eval/pricing.py (whole file: load_models, cost_usd); unchanged
+# AUTHORSHIP: as in the harness (drafted by Claude Opus 5.5; reviewed and commented by Connor).
 
 #PRICING.PY
 #Purpose: Loads the deployment registry (config/models.yaml) and converts token counts into cost.
