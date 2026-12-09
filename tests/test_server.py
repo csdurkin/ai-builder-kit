@@ -15,7 +15,7 @@ def client(settings):
 def test_health_and_manifest(client):
     assert client.get("/api/health").json["provider"] == "mock"
     names = {p["name"] for p in client.get("/api/plugins").json}
-    assert {"ask_docs", "extract", "table_qa"} <= names
+    assert {"ask_docs", "extract", "table_qa", "workflow", "portfolio", "triage", "themes"} <= names
 
 
 def test_every_sample_runs(client):
@@ -60,3 +60,13 @@ def test_eval_route_writes_results(client):
     r = client.post("/api/table_qa/eval", json={})
     assert r.status_code == 200 and r.json["summary"]["n"] == 9
     assert "table_qa" in client.get("/api/results").json
+
+
+def test_workflow_approval_updates_the_request(client, settings):
+    from kit.core.storage import Store
+    out = client.post("/api/workflow", json={"file": "data/workflow/form_001.txt"}).json["output"]
+    assert out["label"] == "PENDING" and out["fields"]["approver"] == "Site manager"
+    client.post(f"/api/queue/{out['review_id']}", json={"decision": "approve", "actor": "site.manager"})
+    request = Store(settings.state_dir / "store").get("requests", out["fields"]["request_id"])
+    assert request["status"] == "APPROVED"
+    assert any(e["action"] == "approved" and e["subject_id"] == request["id"] for e in client.get("/api/audit").json)

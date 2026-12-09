@@ -226,7 +226,8 @@ def check_thresholds(summary: dict, t: dict) -> list[str]:
 # G. KIT: RUN ONE PLUGIN'S CASES END TO END
 # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
 #         src/llm_eval/cli.py, cmd_run(), lines 107-170
-# CHANGES: one plugin; shared by the server's eval route and the CLI; lives here so evals never need Flask
+# CHANGES: one plugin; shared by the server's eval route and the CLI; lives here so evals never need Flask;
+#          thresholds.yaml may override a gate per plugin under plugins:
 def run_plugin_eval(settings, plugin) -> dict:
     import json
     from datetime import datetime, timezone
@@ -243,6 +244,7 @@ def run_plugin_eval(settings, plugin) -> dict:
     results = run_eval(cases, plugin, ctx)
     summary = summarise(results)
     thresholds = yaml.safe_load(Path(settings.thresholds_path).read_text(encoding="utf-8"))
+    thresholds = {**thresholds, **(thresholds.pop("plugins", None) or {}).get(plugin.NAME, {})}  # KIT: per-plugin gates
     failures = check_thresholds(summary, thresholds)
     meta = {"plugin": plugin.NAME, "agent_model": ctx.llm.model, "judge_model": ctx.judge_llm.model,
             "provider": settings.provider,

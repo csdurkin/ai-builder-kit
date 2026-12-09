@@ -72,3 +72,12 @@ def test_cache_replay_serves_recorded_reply_and_refuses_unknown(tmp_path):
     assert len(calls) == 1                                  # second answer came from disk
     with pytest.raises(LookupError):
         replay.complete("sys", "something new")
+
+
+def test_near_duplicates_group_and_keyword_label_falls_back():
+    from kit.core.classify import group_near_duplicates, keyword_label
+    groups = group_near_duplicates(["Cannot log in to SAP since the password reset",
+                                    "Still cannot log in to SAP after the password reset",
+                                    "Invoice overdue, please pay"])
+    assert groups[0] == groups[1] != groups[2]
+    assert keyword_label("nothing relevant here", {"it": ["sap"]}) == ("other", 0.4)

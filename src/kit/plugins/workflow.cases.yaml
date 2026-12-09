@@ -1,0 +1,54 @@
+# WORKFLOW.CASES.YAML
+# Purpose: golden cases for the workflow plugin (problem 4: digitise a manual process). Preliminary.
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         data/cases.yaml (case shape)
+# CHANGES: expect.label is the request status; expect.fields checks routing; expect.flags lists the reasons it went back
+# Input files are fixed in data/SPEC.md section 4. Change both together.
+# AUTHORSHIP: drafted by Claude; to be reviewed by Connor.
+
+plugin: workflow
+cases:
+  - id: wf-scanned-form-routed
+    category: routing
+    behaviour: answer
+    input: {file: data/workflow/form_001.txt}
+    expect:
+      label: PENDING
+      fields: {site: Medway, amount_gbp: 4850, quote_ref: Q-7781, approver: Site manager}
+      flags: []
+
+  - id: wf-casual-email-alias-site
+    category: routing
+    behaviour: answer
+    input: {file: data/workflow/form_002.txt}
+    expect:
+      label: PENDING
+      fields: {site: Aire Valley 2, amount_gbp: 180, approver: Site supervisor}
+      flags: []
+
+  - id: wf-no-quote-returned
+    category: checks
+    behaviour: answer
+    input: {file: data/workflow/form_003.txt}
+    expect:
+      label: RETURNED
+      fields: {site: Calder Grange, amount_gbp: 18400, approver: null}
+      flags: [quote_required, reason]
+
+  - id: wf-form-large-amount
+    category: routing
+    behaviour: answer
+    input: {requester: A. Patel, site: Dee Valley, item: Grab crane rope, amount_gbp: 30000, quote_ref: Q-9002, reason: Rope at end of life}
+    expect:
+      label: PENDING
+      fields: {approver: Finance director}
+      flags: []
+
+  - id: wf-form-unknown-site
+    category: checks
+    behaviour: answer
+    input: {requester: A. Patel, site: Head office canteen, item: Kettle, amount_gbp: 40, reason: Broken}
+    expect:
+      label: RETURNED
+      fields: {approver: null}
+      flags: [site]

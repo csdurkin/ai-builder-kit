@@ -64,6 +64,7 @@ def create_app(settings: Settings | None = None) -> Flask:
     settings = settings or load_settings()
     plugins = discover()
     app = Flask(__name__, static_folder=None)
+    app.json.sort_keys = False                                  # keep schema and row column order for the page
     app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024         # 20 MB uploads
 
     # SHARED STATE
@@ -257,6 +258,10 @@ def create_app(settings: Settings | None = None) -> Flask:
             return jsonify({"err": f"No queue item {rid!r}"}), 404
         ctx.audit.append(data.get("actor", "reviewer"), decision, row.get("plugin", "core"), rid,
                          {"note": data.get("note", "")})
+        # KIT: a plugin may react to a decision (workflow moves its request to APPROVED or REJECTED)
+        owner = plugins.get(row.get("plugin"))
+        if owner is not None and hasattr(owner, "on_decision"):
+            owner.on_decision(row, decision, make_context(settings, owner))
         return jsonify(row)
 
     # AUDIT

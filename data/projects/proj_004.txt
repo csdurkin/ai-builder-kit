@@ -1,0 +1,6 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+Subject: Weighbridge software upgrade, Calder Grange
+Status: GREEN
+Go-live completed on 2 December with no lost transactions. Next milestone: post-implementation review,
+20 January 2027. Main risk: drivers still using the old ticket format.

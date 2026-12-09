@@ -22,6 +22,7 @@ from kit.core.loaders import load_table
 from kit.core.structured import generate
 
 NAME = "table_qa"
+RANK = 3                                    # problem number; orders the tabs
 TITLE = "Ask the data"
 DESCRIPTION = "Answers plain-English questions about an operations table, showing the pandas code it ran and a chart."
 VIEW = {"input": "form", "output": ["answer", "value", "chart", "code", "rows"]}

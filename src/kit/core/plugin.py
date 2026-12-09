@@ -7,6 +7,8 @@
 #   SAMPLES                           list of valid Input payloads (page example buttons, `make demo`)
 #   run(inp, ctx) -> Output           the task
 #   mock_reply(system, user) -> str   what the offline mock model says for this plugin
+#   RANK (optional)                   problem number; orders the tabs
+#   on_decision(row, decision, ctx) (optional)  called when a person approves or rejects this plugin's queue item
 #   VIEW (optional)                   which UI components the shell composes, e.g. {"input": "chat", "output": ["answer", "citations"]}
 #   cases beside it: <NAME>.cases.yaml
 #
@@ -130,7 +132,8 @@ def discover(package: str = "kit.plugins") -> dict[str, ModuleType]:
         if module.NAME in found:
             raise ValueError(f"Two plugins share the name {module.NAME!r}")
         found[module.NAME] = module
-    return found
+    # optional RANK (the problem number) orders the tabs; plugins without one follow, by name
+    return dict(sorted(found.items(), key=lambda kv: (getattr(kv[1], "RANK", 99), kv[0])))
 
 
 def cases_path(plugin: ModuleType) -> Path:

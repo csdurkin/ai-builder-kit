@@ -24,6 +24,12 @@ To use a real model, copy `.env.example` to `.env`, set `KIT_PROVIDER` and one k
 | `ask_docs` | Staff cannot find answers in policy and procedure documents | Answer, citations (`file p.N`), supporting quote, grounding check |
 | `extract` | Data is retyped from notes, invoices and reports | Typed fields with confidence, rule flags, review queue, CSV export |
 | `table_qa` | Managers wait on analysts for answers from operational data | Value, the pandas code that produced it, table and chart |
+| `workflow` | A manual approval process runs on email and paper | Request fields, rule checks, RETURNED or routed to the approver, approval in the queue |
+| `portfolio` | Leaders have no single view of project updates | RAG table, red projects first, chart, two-line summary |
+| `triage` | A shared inbox is swamped | Category, owning team, safety escalation, near-duplicates grouped |
+| `themes` | Free-text comments go unread | Theme counts after removing duplicates, with an example each, and a chart |
+
+Plugins 4 to 7 are preliminary: their categories, limits and themes are invented placeholders to replace with the real ones on the day.
 
 Current mock results (`make demo`):
 
@@ -32,8 +38,12 @@ Current mock results (`make demo`):
 | ask_docs | 12 | 80% | 100% | PASS |
 | extract | 9 | 100% | 100% | PASS |
 | table_qa | 9 | 100% | 100% | PASS |
+| workflow | 5 | 100% | 100% | PASS |
+| portfolio | 3 | 100% | 100% | PASS |
+| triage | 5 | 93% | 100% | PASS |
+| themes | 3 | 100% | 100% | PASS |
 
-Failing cases are kept in the report, not removed. The `extract` mock is rule-based and written against the sample files, so its score proves the pipeline works, not that a model extracts well.
+Failing cases are kept in the report, not removed. Every mock is rule-based and written against the sample files, so these scores prove the pipelines work, not that a model reads, routes or codes well. Batch plugins (`triage`, `themes`, `portfolio`) make one model call per row; their latency and cost gates are set per plugin in `config/thresholds.yaml`.
 
 ## Architecture
 
@@ -50,6 +60,7 @@ src/kit/
     retrieval.py   keyword retrieval with citations
     grounding.py   checks a quote really appears in the source
     structured.py  JSON output against a Pydantic schema, one retry, low-confidence fields flagged
+    classify.py    one label from a fixed set, with confidence; near-duplicate grouping
     evals/         cases, metrics, runner, report
   plugins/     one file per task, plus <name>.cases.yaml; the server finds them on start
 ```
@@ -73,6 +84,8 @@ A plugin is a module with `NAME`, `TITLE`, `DESCRIPTION`, Pydantic `Input` and `
 | Invented answers | Answer only from retrieved text; fixed abstain phrase; quote checked against the source |
 | Bad extractions entering records | Schema validation, rule checks, confidence threshold, human review queue, audit log |
 | Data changed or code abused | One read-only pandas expression, blocked keywords, run on a copy, refusal phrase |
+| Safety report misrouted | Safety words escalate by rule, never left to the model |
+| Wrong approver | Approval limits are a table in code; the model only reads the form |
 | Runaway cost | Rate limit (30 a minute) and spend cap ($2) on the server |
 | Secrets | Read from environment only; `.env` gitignored |
 

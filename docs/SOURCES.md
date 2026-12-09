@@ -25,7 +25,10 @@ Kinds lists the section types in each file: reused (unchanged), adapted (changed
 
 | File | Kinds | Source repos |
 |---|---|---|
+| `config/models.yaml` | adapted, reused | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>with |
+| `config/thresholds.yaml` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `src/kit/core/cache.py` | pattern, new | WebProgramming_ExpressRedis_PokemonAPI@62b2f72 |
+| `src/kit/core/classify.py` | pattern, new | DataStructures_AnagramHashMap@e31742c |
 | `src/kit/core/cli.py` | adapted, pattern, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b<br>PythonFundamentals_CommandLineEngine_AdventureGame@730a043 |
 | `src/kit/core/config.py` | adapted, pattern, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b |
 | `src/kit/core/evals/cases.py` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
@@ -38,7 +41,7 @@ Kinds lists the section types in each file: reused (unchanged), adapted (changed
 | `src/kit/core/pricing.py` | reused | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `src/kit/core/providers.py` | adapted, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `src/kit/core/retrieval.py` | adapted, reused, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b |
-| `src/kit/core/server.py` | adapted, pattern, reused, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b<br>WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team) |
+| `src/kit/core/server.py` | adapted, pattern, reused, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b<br>PythonFundamentals_FlaskREST_WebForum@f14b8db<br>WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team) |
 | `src/kit/core/static/index.html` | pattern | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b |
 | `src/kit/core/stopwords.py` | reused | scikit-learn |
 | `src/kit/core/storage.py` | pattern, new | PythonFundamentals_FlaskREST_WebForum@f14b8db |
@@ -46,11 +49,19 @@ Kinds lists the section types in each file: reused (unchanged), adapted (changed
 | `src/kit/plugins/ask_docs.cases.yaml` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `src/kit/plugins/ask_docs.py` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `src/kit/plugins/extract.cases.yaml` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
-| `src/kit/plugins/extract.py` | pattern, new | WebProgramming_NodeExpressMongo_GraphQLRedis_ResearchPlatform@38278f1 (team)<br>WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team) |
+| `src/kit/plugins/extract.py` | pattern, new | WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team)<br>WebProgramming_NodeExpressMongo_GraphQLRedis_ResearchPlatform@38278f1 (team) |
+| `src/kit/plugins/portfolio.cases.yaml` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
+| `src/kit/plugins/portfolio.py` | new | n/a |
 | `src/kit/plugins/table_qa.cases.yaml` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `src/kit/plugins/table_qa.py` | new | n/a |
+| `src/kit/plugins/themes.cases.yaml` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
+| `src/kit/plugins/themes.py` | new | n/a |
+| `src/kit/plugins/triage.cases.yaml` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
+| `src/kit/plugins/triage.py` | pattern, new | WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team) |
+| `src/kit/plugins/workflow.cases.yaml` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
+| `src/kit/plugins/workflow.py` | pattern, new | WebProgramming_NodeExpressMongo_AuthenticationApp@b7d10d1<br>WebProgramming_NodeExpressMongo_GraphQLRedis_ResearchPlatform@38278f1 (team) |
 | `src/kit/synth.py` | new | n/a |
 | `tests/parity/cases.yaml` | reused | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `tests/parity/strunk_plugin.py` | adapted | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 
-Regenerate the check with: `grep -rn "# SOURCE:" src tests`
+Regenerate the check with: `grep -rn "# SOURCE:" src config tests`

@@ -1,0 +1,7 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+ERP migration: update for leadership
+We are red this week. Cut-over rehearsal 2 failed: supplier master data did not reconcile and 3,400 records
+need cleansing. New go-live date to be set once cleansing is scoped; earliest is 1 March 2027.
+Next milestone: cut-over rehearsal 3.
+PS the thing that worries me most is the data migration itself, not the system.

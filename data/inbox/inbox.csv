@@ -1,0 +1,16 @@
+id,from,subject,body
+m01,carrier.ops@example.com,Missed collection at Medway,"Our lorry was turned away at the weighbridge this morning, booking ref B-5512. Can you rebook for Thursday?"
+m02,accounts@northfield.example,Invoice INV-20417 overdue,"Our invoice INV-20417 for £4,850 is now 30 days overdue. Please confirm the payment date."
+m03,j.lee@example.com,Cannot log in to SAP,"I cannot log in to SAP since the password reset, it says my account is locked."
+m04,hr.queries@example.com,Holiday carry-over question,How many days of annual leave can I carry over into next year?
+m05,neighbour@example.com,Noise complaint,"There was a loud banging noise from the plant at 2am last night, it woke my children."
+m06,supplier@example.com,New price list,Please find our new price list for 2027 attached. Prices rise 4% from January.
+m07,shift.lead@example.com,Fire alarm and smoke in bunker,"Smoke seen in the waste bunker at Aire Valley 2 at 14:10, fire alarm activated, fire team responding."
+m08,carrier2@example.com,Change of booking,Can we move tomorrow's two deliveries to Calder Grange from 8am to 10am?
+m09,payroll@example.com,Payslip error,My December payslip is missing the overtime from the outage weekend.
+m10,council@example.gov.uk,Freedom of information request,Under the FOI Act please send emissions data for Medway for 2025.
+m11,j.lee@example.com,Re: Cannot log in to SAP,"Still cannot log in to SAP after the password reset, my account is locked."
+m12,auditor@example.com,Permit audit dates,We would like to confirm the Environment Agency permit audit dates for February.
+m13,carrier.ops@example.com,Weighbridge ticket query,The weighbridge ticket for load 88213 shows 2 tonnes more than our own scales.
+m14,staff@example.com,Laptop broken,"My laptop screen is cracked and I cannot work, can IT send a replacement?"
+m15,unknown@example.com,Partnership opportunity,We help companies grow on social media. Book a call this week.

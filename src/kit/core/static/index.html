@@ -129,7 +129,8 @@ function chartSVG(c) {
   if (!n) return "";
   const max = Math.max(...c.y, 0) || 1, min = Math.min(0, ...c.y);
   const X = i => L + (i + 0.5) * (W - L - R) / n, Y = v => T + (H - T - B) * (1 - (v - min) / (max - min));
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => min + f * (max - min));
+  const span = max - min, ints = c.y.every(Number.isInteger) && span <= 8;   // small counts: whole-number ticks only
+  const ticks = ints ? Array.from({length: span + 1}, (_, i) => min + i) : [0, 0.25, 0.5, 0.75, 1].map(f => min + f * span);
   let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(c.title || "chart")}">`;
   s += `<text x="${L}" y="14" style="font-weight:600;fill:#292524">${esc(c.title || "")}</text>`;
   ticks.forEach(t => s += `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#E7E0D8"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${fmt(Math.round(t))}</text>`);
@@ -141,7 +142,7 @@ function chartSVG(c) {
     c.y.forEach((v, i) => s += `<rect x="${X(i) - bw / 2}" y="${Y(Math.max(v, 0))}" width="${bw}" height="${Math.abs(Y(v) - Y(0))}" fill="#2563EB"><title>${esc(c.x[i])}: ${fmt(v)}</title></rect>`);
   }
   const every = Math.ceil(n / 8);
-  c.x.forEach((x, i) => { if (i % every === 0) s += `<text x="${X(i)}" y="${H - B + 16}" text-anchor="middle">${esc(String(x).slice(0, 10))}</text>`; });
+  c.x.forEach((x, i) => { if (i % every === 0) s += `<text x="${X(i)}" y="${H - B + 16}" text-anchor="middle">${esc(String(x).length > 12 ? String(x).slice(0, 11) + "…" : String(x))}<title>${esc(x)}</title></text>`; });
   return s + `</svg>`;
 }
 

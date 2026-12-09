@@ -3,6 +3,10 @@
 #   data/docs/     six policies and procedures (Markdown, PDF, Word) for ask_docs
 #   data/extract/  nine untidy documents for extract
 #   data/ops/      site_daily.csv and .xlsx (5 sites x 91 days) for table_qa
+#   data/workflow/ three purchase requests as they arrive today, for workflow
+#   data/projects/ six weekly project updates, for portfolio
+#   data/inbox/    fifteen shared-inbox messages, for triage
+#   data/comments/ thirty-one staff survey comments, for themes
 #Every file is invented and says so. Site names are fictional by default; --sites real is not offered on purpose,
 #   so the kit never states made-up figures about real plants.
 #Run: python -m kit.synth  (seeded, so every run writes identical files). Needs fpdf2 and python-docx (dev only).
@@ -271,6 +275,166 @@ def write_ops(folder: Path, seed: int) -> None:
     (folder / "README.md").write_text(f"{BANNER}\n\nsite_daily.csv and .xlsx: see data/SPEC.md section 3.\n", encoding="utf-8")
 
 
+# ---------------------------------------------------------------- paper forms (problem 4)
+# SOURCE: NEW (kit). Three purchase requests as they arrive today: an email, a scanned form, a hurried note.
+
+FORMS = {
+"form_001.txt": """PURCHASE REQUEST (paper form, scanned)
+Requested by: Priya Shah, Maintenance Planner
+Site: Medway
+Item: Replacement ID fan bearing set, part no. FB-2290
+Amount: £4,850.00 excluding VAT
+Supplier: Northfield Bearings Ltd (quote Q-7781 attached)
+Reason: bearing temperature trending up on ID fan 2; failure would force an unplanned outage.
+Needed by: 15 January 2027
+""",
+"form_002.txt": """hi, can we get 6 new hi-vis jackets for the tipping hall team at AV2, about £180 all in.
+the old ones are torn. thanks, Dan (shift supervisor)
+""",
+"form_003.txt": """Request: new thermal imaging camera for boiler inspections
+Site: Calder Grange
+Cost: £18,400
+Requested by: M. Okafor
+No quote yet. We would like it before the spring outage.
+""",
+}
+
+
+def write_forms(folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, text in FORMS.items():
+        (folder / name).write_text(f"[{BANNER}]\n\n{text}", encoding="utf-8")
+
+
+# ---------------------------------------------------------------- project updates (problem 5)
+# SOURCE: NEW (kit). Six weekly updates in six styles; the first three are the extract samples status_001 to 003.
+# Planted: red = ERP migration and Boiler tube replacement; amber = Turbine overhaul and Copilot pilot.
+
+PROJECTS = {
+"proj_001.txt": EXTRACT["status_001.txt"],
+"proj_002.txt": EXTRACT["status_002.txt"],
+"proj_003.txt": EXTRACT["status_003.txt"],
+"proj_004.txt": """Subject: Weighbridge software upgrade, Calder Grange
+Status: GREEN
+Go-live completed on 2 December with no lost transactions. Next milestone: post-implementation review,
+20 January 2027. Main risk: drivers still using the old ticket format.
+""",
+"proj_005.txt": """Subject: Boiler tube replacement, Dee Valley
+RAG: red
+Issue found during inspection: erosion on the superheater is wider than scoped, so the outage cannot finish as
+planned. Next milestone: revised outage plan, 8 January 2027. Main risk: tube supply lead time.
+""",
+"proj_006.txt": """Subject: Copilot pilot, head office
+Status: Amber
+Licences arrived late, so the pilot start has moved to 12 January 2027. Next milestone: pilot start.
+Main risk: too few champions in finance.
+""",
+}
+
+
+def write_projects(folder: Path) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    for name, text in PROJECTS.items():
+        (folder / name).write_text(f"[{BANNER}]\n\n{text}", encoding="utf-8")
+
+
+# ---------------------------------------------------------------- shared inbox (problem 6)
+# SOURCE: NEW (kit). Fifteen messages to a shared operations inbox. Two are near-duplicates (m03, m11) and one is a
+# safety report that must be escalated (m07). Expected labels are in data/SPEC.md section 6, not in the file.
+
+INBOX = [
+    ("m01", "carrier.ops@example.com", "Missed collection at Medway", "Our lorry was turned away at the weighbridge this morning, booking ref B-5512. Can you rebook for Thursday?"),
+    ("m02", "accounts@northfield.example", "Invoice INV-20417 overdue", "Our invoice INV-20417 for £4,850 is now 30 days overdue. Please confirm the payment date."),
+    ("m03", "j.lee@example.com", "Cannot log in to SAP", "I cannot log in to SAP since the password reset, it says my account is locked."),
+    ("m04", "hr.queries@example.com", "Holiday carry-over question", "How many days of annual leave can I carry over into next year?"),
+    ("m05", "neighbour@example.com", "Noise complaint", "There was a loud banging noise from the plant at 2am last night, it woke my children."),
+    ("m06", "supplier@example.com", "New price list", "Please find our new price list for 2027 attached. Prices rise 4% from January."),
+    ("m07", "shift.lead@example.com", "Fire alarm and smoke in bunker", "Smoke seen in the waste bunker at Aire Valley 2 at 14:10, fire alarm activated, fire team responding."),
+    ("m08", "carrier2@example.com", "Change of booking", "Can we move tomorrow's two deliveries to Calder Grange from 8am to 10am?"),
+    ("m09", "payroll@example.com", "Payslip error", "My December payslip is missing the overtime from the outage weekend."),
+    ("m10", "council@example.gov.uk", "Freedom of information request", "Under the FOI Act please send emissions data for Medway for 2025."),
+    ("m11", "j.lee@example.com", "Re: Cannot log in to SAP", "Still cannot log in to SAP after the password reset, my account is locked."),
+    ("m12", "auditor@example.com", "Permit audit dates", "We would like to confirm the Environment Agency permit audit dates for February."),
+    ("m13", "carrier.ops@example.com", "Weighbridge ticket query", "The weighbridge ticket for load 88213 shows 2 tonnes more than our own scales."),
+    ("m14", "staff@example.com", "Laptop broken", "My laptop screen is cracked and I cannot work, can IT send a replacement?"),
+    ("m15", "unknown@example.com", "Partnership opportunity", "We help companies grow on social media. Book a call this week."),
+]
+
+
+def write_inbox(folder: Path) -> None:
+    import csv
+    folder.mkdir(parents=True, exist_ok=True)
+    with open(folder / "inbox.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "from", "subject", "body"])
+        w.writerows(INBOX)
+    (folder / "README.md").write_text(f"{BANNER}\n\ninbox.csv: see data/SPEC.md section 6.\n", encoding="utf-8")
+
+
+# ---------------------------------------------------------------- staff survey comments (problem 7)
+# SOURCE: NEW (kit). Thirty-one free-text comments, seeded order. Planted counts: shift patterns 9, equipment 8,
+# communication 6, training 4, pay 2, other 2. Two are near-duplicates of others (survey pasted twice), so the
+# unique counts are shift patterns 8, equipment 7, communication 6.
+
+COMMENTS = {
+    "shift_patterns": [
+        "The four on four off rota leaves no time to recover after nights.",
+        "Shift swaps take weeks to approve, rota changes are posted too late.",
+        "Night shifts back to back during the outage were exhausting.",
+        "Please publish the rota further ahead so we can plan childcare.",
+        "Too many twelve hour shifts in a row during outages.",
+        "The rota is not fair between crews, some always get Christmas.",
+        "Shift handover is rushed because the rota overlaps by only ten minutes.",
+        "Rota changes are posted too late and shift swaps take weeks.",
+        "Rest days get cancelled when someone is off sick.",
+    ],
+    "equipment": [
+        "The grab crane controls keep failing and nobody fixes them quickly.",
+        "We wait weeks for spare parts for the ash conveyor.",
+        "Radios in the tipping hall do not work half the time.",
+        "The workshop tools are worn out and need replacing.",
+        "Laptops in the control room are too slow to run the new software.",
+        "The grab crane controls keep failing and are not fixed quickly.",
+        "PPE stores often run out of gloves in my size.",
+        "The hoist in the boiler house has been out of service for a month.",
+    ],
+    "communication": [
+        "We hear about changes from rumours before management tells us.",
+        "Managers rarely visit the control room to explain decisions.",
+        "The monthly briefing is cancelled more often than it happens.",
+        "Nobody explained why the bonus scheme changed.",
+        "Emails from head office use jargon nobody on site understands.",
+        "I only found out about the new owner from the news.",
+    ],
+    "training": [
+        "I have asked for my crane ticket refresher for a year.",
+        "New starters learn on the job with no proper induction.",
+        "There is no clear route to become a control room operator.",
+        "Training courses are always booked on rest days.",
+    ],
+    "pay": [
+        "Overtime rates have not changed in three years.",
+        "Pay is below other plants in the region.",
+    ],
+    "other": [
+        "The canteen closes too early for the late team.",
+        "Car park lighting is poor in winter.",
+    ],
+}
+
+
+def write_comments(folder: Path, seed: int) -> None:
+    import csv
+    folder.mkdir(parents=True, exist_ok=True)
+    rows = [text for texts in COMMENTS.values() for text in texts]
+    random.Random(seed).shuffle(rows)
+    with open(folder / "survey_comments.csv", "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f)
+        w.writerow(["id", "comment"])
+        w.writerows((f"c{i:02d}", t) for i, t in enumerate(rows, start=1))
+    (folder / "README.md").write_text(f"{BANNER}\n\nsurvey_comments.csv: see data/SPEC.md section 7.\n", encoding="utf-8")
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m kit.synth")
     p.add_argument("--out", default=str(ROOT / "data"))
@@ -280,6 +444,10 @@ def main(argv=None) -> int:
     write_docs(out / "docs")
     write_extract(out / "extract")
     write_ops(out / "ops", args.seed)
+    write_forms(out / "workflow")
+    write_projects(out / "projects")
+    write_inbox(out / "inbox")
+    write_comments(out / "comments", args.seed)
     print(f"Wrote synthetic data to {out}")
     return 0
 

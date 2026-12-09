@@ -14,6 +14,7 @@ from kit.core.structured import generate
 NAME = "my_task"                     # route: POST /api/my_task
 TITLE = "Short page title"
 DESCRIPTION = "One sentence a manager understands."
+RANK = 8                             # optional; orders the tabs
 VIEW = {"input": "form", "output": ["answer", "fields", "flags"]}   # optional; "chat" for a chat box
 
 class Input(BaseModel):
@@ -32,6 +33,9 @@ def run(inp: Input, ctx) -> Output:
 
 def mock_reply(system: str, user: str) -> str:
     return '{"answer": "mock", "fields": {}, "flags": []}'          # offline reply so make demo runs
+
+def on_decision(row, decision, ctx):  # optional: react when a person approves or rejects your queue item
+    ...
 ```
 
 ## 2. What the context gives you
@@ -45,7 +49,9 @@ def mock_reply(system: str, user: str) -> str:
 | `ctx.settings` | Provider, models, thresholds, folders |
 | `ctx.audit` | Append-only log |
 
-Core helpers: `loaders.load_file`, `load_table`; `retrieval.retrieve`, `cite`, `format_context`; `grounding.is_grounded`; `structured.generate`, `flag_fields`.
+Core helpers: `loaders.load_file`, `load_table`, `read_csv_rows`; `retrieval.retrieve`, `cite`, `format_context`; `grounding.is_grounded`; `structured.generate`, `flag_fields`; `classify.classify`, `group_near_duplicates`, `keyword_label` (for mocks).
+
+Closest existing plugin to copy: one answer from documents, `ask_docs`; fields from a document, `extract`; numbers from a table, `table_qa`; a form with approval, `workflow`; many files into one table, `portfolio`; sort or route items, `triage`; count themes in free text, `themes`.
 
 ## 3. Output fields the page and scorers understand
 

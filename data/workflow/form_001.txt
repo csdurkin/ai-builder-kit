@@ -1,0 +1,10 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+PURCHASE REQUEST (paper form, scanned)
+Requested by: Priya Shah, Maintenance Planner
+Site: Medway
+Item: Replacement ID fan bearing set, part no. FB-2290
+Amount: £4,850.00 excluding VAT
+Supplier: Northfield Bearings Ltd (quote Q-7781 attached)
+Reason: bearing temperature trending up on ID fan 2; failure would force an unplanned outage.
+Needed by: 15 January 2027

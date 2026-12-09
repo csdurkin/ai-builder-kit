@@ -1,0 +1,27 @@
+# PORTFOLIO.CASES.YAML
+# Purpose: golden cases for the portfolio plugin (problem 5: one view of project updates). Preliminary.
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         data/cases.yaml (case shape)
+# CHANGES: expect.value is the sorted list of red projects; expect.chart checks the RAG chart is drawn
+# Planted RAG statuses are fixed in data/SPEC.md section 5. Change both together.
+# AUTHORSHIP: drafted by Claude; to be reviewed by Connor.
+
+plugin: portfolio
+cases:
+  - id: pf-red-projects
+    category: rollup
+    behaviour: answer
+    input: {files: "data/projects/*.txt"}
+    expect: {value: ["Boiler tube replacement", "ERP migration"]}
+
+  - id: pf-rag-chart
+    category: rollup
+    behaviour: answer
+    input: {files: "data/projects/*.txt"}
+    expect: {chart: true}
+
+  - id: pf-subset-one-red
+    category: rollup
+    behaviour: answer
+    input: {files: "data/projects/proj_00[34].txt"}
+    expect: {value: ["ERP migration"]}

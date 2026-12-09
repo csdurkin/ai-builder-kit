@@ -1,0 +1,29 @@
+# THEMES.CASES.YAML
+# Purpose: golden cases for the themes plugin (problem 7: free-text comment themes). Preliminary.
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         data/cases.yaml (case shape)
+# CHANGES: expect.value is the top theme; expect.fields checks duplicate removal and theme order
+# Planted theme counts are fixed in data/SPEC.md section 7. Change both together.
+# AUTHORSHIP: drafted by Claude; to be reviewed by Connor.
+
+plugin: themes
+cases:
+  - id: th-top-theme
+    category: themes
+    behaviour: answer
+    input: {file: data/comments/survey_comments.csv, column: comment}
+    expect: {value: shift patterns}
+
+  - id: th-duplicates-and-order
+    category: themes
+    behaviour: answer
+    input: {file: data/comments/survey_comments.csv, column: comment}
+    expect:
+      fields: {comments: 31, unique: 29, duplicates_removed: 2,
+               top_themes: [shift patterns, equipment, communication]}
+
+  - id: th-chart
+    category: themes
+    behaviour: answer
+    input: {file: data/comments/survey_comments.csv, column: comment}
+    expect: {chart: true}

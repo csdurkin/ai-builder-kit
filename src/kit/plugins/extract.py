@@ -21,6 +21,7 @@ from kit.core.loaders import read_text
 from kit.core.structured import flag_fields, generate
 
 NAME = "extract"
+RANK = 2                                    # problem number; orders the tabs
 TITLE = "Extract fields"
 DESCRIPTION = "Turns waste notes, invoices, incident emails and project updates into checked fields, flagging anything a person should confirm."
 VIEW = {"input": "form", "output": ["fields", "flags", "rows", "answer"]}

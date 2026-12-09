@@ -1,0 +1,6 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+Subject: Boiler tube replacement, Dee Valley
+RAG: red
+Issue found during inspection: erosion on the superheater is wider than scoped, so the outage cannot finish as
+planned. Next milestone: revised outage plan, 8 January 2027. Main risk: tube supply lead time.

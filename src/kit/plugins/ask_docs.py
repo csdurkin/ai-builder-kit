@@ -23,6 +23,7 @@ from kit.core.retrieval import cite, format_context, retrieve, tokenise
 from kit.core.structured import generate
 
 NAME = "ask_docs"
+RANK = 1                                    # problem number; orders the tabs
 TITLE = "Ask the documents"
 DESCRIPTION = "Answers questions from company policies and procedures, citing document and page, and says so when the documents do not cover it."
 VIEW = {"input": "chat", "output": ["answer", "flags"], "retrieval": True}

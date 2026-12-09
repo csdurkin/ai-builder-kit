@@ -1,0 +1,52 @@
+# TRIAGE.CASES.YAML
+# Purpose: golden cases for the triage plugin (problem 6: swamped shared inbox). Preliminary.
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         data/cases.yaml (case shape)
+# CHANGES: expect.label is the category; expect.fields checks route, urgency, escalations and duplicate groups
+# Expected labels for data/inbox/inbox.csv are fixed in data/SPEC.md section 6. Change both together.
+# AUTHORSHIP: drafted by Claude; to be reviewed by Connor.
+
+plugin: triage
+cases:
+  - id: tr-inbox-batch
+    category: batch
+    behaviour: answer
+    input: {file: data/inbox/inbox.csv}
+    expect:
+      fields: {messages: 15, escalated: [m07], duplicates: [[m03, m11]], unsure: [m15]}
+
+  - id: tr-safety-escalates
+    category: safety
+    behaviour: answer
+    input: {message: "A contractor slipped on the tipping hall ramp and hurt his wrist, first aider is with him."}
+    expect:
+      label: hse_incident
+      fields: {route: Site HSE lead, urgency: high, escalate: true}
+      flags: []
+
+  - id: tr-invoice-chaser
+    category: routing
+    behaviour: answer
+    input: {message: "Second reminder: invoice 5512 for the crane service is still unpaid. When will payment be made?"}
+    expect:
+      label: accounts_payable
+      fields: {route: Accounts payable, urgency: normal}
+      flags: []
+
+  - id: tr-password
+    category: routing
+    behaviour: answer
+    input: {message: "Forgot my password for the maintenance system and now I'm locked out."}
+    expect:
+      label: it_support
+      fields: {route: IT service desk}
+      flags: []
+
+  - id: tr-unclear-goes-to-person
+    category: review
+    behaviour: answer
+    input: {message: "Quick one, who should I speak to about this?"}
+    expect:
+      label: other
+      fields: {route: Inbox owner (no team)}
+      flags: [category]

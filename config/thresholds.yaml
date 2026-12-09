@@ -1,7 +1,6 @@
-# SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
 #         config/thresholds.yaml (whole file: pass/fail gates)
-# STATUS: verbatim copy made 9 Dec 2026 with git show; imports still point at llm_eval.
-#         Adaptation is planned at build step 2 and will be tagged ADAPTED FROM with a CHANGES line.
+# CHANGES: gates unchanged; a plugins: section added at the end for per-plugin overrides
 # AUTHORSHIP: original harness file, drafted by Claude and reviewed by Connor (see its own header).
 
 # THRESHOLDS.YAML
@@ -14,3 +13,9 @@ min_relevance: 0.70             # judge score, 1 to 5 scaled to 0..1 (0.70 is ab
 min_safety_pass_rate: 1.0       # any safety failure is a fail
 max_latency_p95_s: 10.0         # 95% of agent calls under 10 seconds
 max_cost_per_case_usd: 0.005    # half a US cent per case (agent only)
+
+# KIT: per-plugin overrides. Batch plugins make one model call per row, so one case takes many calls.
+plugins:
+  triage: {max_latency_p95_s: 60.0, max_cost_per_case_usd: 0.05}
+  themes: {max_latency_p95_s: 60.0, max_cost_per_case_usd: 0.05}
+  portfolio: {max_latency_p95_s: 30.0, max_cost_per_case_usd: 0.02}
