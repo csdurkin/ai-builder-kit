@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<!--
+INDEX.HTML: the UI shell. One static page, no build step, no network (system fonts, inline SVG charts).
+It asks the server which plugins exist (/api/plugins) and composes generic components for each one:
+  inputs   chat box | form built from the plugin's Input schema (with file upload for "file" fields)
+  outputs  answer with citations | fields with confidence and flags | table | chart | code | raw JSON
+  panels   review queue | eval score | audit log | retrieval breakdown
+To remodel for a new brief: change a plugin's VIEW, or add a renderer to RENDER below. Nothing else.
+SOURCE: PATTERN FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+        web/src/muiStyling/theme.js (colour tokens: accent blue #2563EB, rust #C2410C and #9A3412, cream #FFFBF5,
+        warm text #292524 and #57534E) and web/src/components/ScoresTable.jsx (score tiles). No React; plain JavaScript.
+AUTHORSHIP: drafted by Claude; reviewed by Connor.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ai-builder-kit</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --accent:#2563EB; --accent-dark:#1D4ED8; --rust:#C2410C; --rust-dark:#9A3412; --cream:#FFFBF5;
+          --paper:#fff; --text:#292524; --muted:#57534E; --line:#E7E0D8; --ok:#15803D; --warn:#B45309; --bad:#B91C1C;
+          --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; --mono: ui-monospace, Menlo, Consolas, monospace; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:var(--font); color:var(--text); background:var(--cream); font-size:15px; line-height:1.5; }
+  header { display:flex; align-items:center; gap:16px; padding:12px 24px; background:var(--paper); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; }
+  header h1 { font-size:1.2rem; margin:0; font-weight:800; letter-spacing:-0.01em; }
+  .badge { font-size:0.75rem; padding:2px 8px; border-radius:999px; background:#F5EFE6; color:var(--muted); }
+  .badge.live { background:#FEE2E2; color:var(--bad); }
+  nav { display:flex; gap:4px; flex-wrap:wrap; }
+  nav button { border:0; background:none; padding:6px 12px; border-radius:6px; cursor:pointer; font:inherit; color:var(--muted); }
+  nav button.active { background:#EFF6FF; color:var(--accent-dark); font-weight:600; }
+  main { display:grid; grid-template-columns: minmax(0,1fr) 360px; gap:20px; padding:20px 24px; max-width:1400px; margin:0 auto; }
+  @media (max-width: 1000px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  h2 { font-size:1.35rem; margin:0 0 4px; letter-spacing:-0.015em; }
+  h3 { font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin:0 0 10px; }
+  .desc { color:var(--muted); margin:0 0 12px; }
+  label { display:block; font-weight:600; font-size:0.85rem; margin:10px 0 4px; }
+  input[type=text], input[type=number], textarea, select { width:100%; font:inherit; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  textarea { min-height:90px; resize:vertical; }
+  button.primary { background:var(--accent); color:#fff; border:0; border-radius:6px; padding:8px 16px; font:inherit; font-weight:600; cursor:pointer; }
+  button.primary:hover { background:var(--accent-dark); }
+  button.ghost { background:none; border:1px solid var(--line); border-radius:6px; padding:5px 10px; font:inherit; font-size:0.85rem; cursor:pointer; color:var(--text); }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-top:10px; }
+  .samples button { font-size:0.8rem; }
+  .chat { display:flex; flex-direction:column; gap:10px; max-height:55vh; overflow:auto; margin-bottom:10px; }
+  .msg { padding:10px 12px; border-radius:8px; max-width:85%; white-space:pre-wrap; }
+  .msg.user { align-self:flex-end; background:#EFF6FF; }
+  .msg.ai { align-self:flex-start; background:#F8F5F0; border:1px solid var(--line); }
+  .cite { display:inline-block; font-size:0.75rem; background:#FFF1E6; color:var(--rust-dark); border-radius:4px; padding:1px 6px; margin:4px 4px 0 0; }
+  table { width:100%; border-collapse:collapse; font-size:0.88rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; }
+  td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; }
+  tr.flag td { background:#FEF3C7; }
+  .conf { font-size:0.75rem; color:var(--muted); }
+  pre { font-family:var(--mono); font-size:0.82rem; background:#1C1917; color:#F5F5F4; padding:12px; border-radius:8px; overflow:auto; }
+  .meta { font-size:0.8rem; color:var(--muted); margin-top:8px; }
+  .tiles { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
+  .tile { border:1px solid var(--line); border-radius:8px; padding:8px; }
+  .tile b { display:block; font-size:1.25rem; font-variant-numeric:tabular-nums; }
+  .tile span { font-size:0.72rem; color:var(--muted); text-transform:uppercase; letter-spacing:0.05em; }
+  .pass { color:var(--ok); font-weight:700; } .fail { color:var(--bad); font-weight:700; }
+  .q-item { border-top:1px solid var(--line); padding:8px 0; font-size:0.88rem; }
+  .err { color:var(--bad); font-weight:600; }
+  details summary { cursor:pointer; color:var(--muted); font-size:0.85rem; }
+  .small { font-size:0.8rem; color:var(--muted); }
+  svg text { font-family:var(--font); font-size:11px; fill:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>ai-builder-kit</h1>
+  <span id="provider" class="badge">…</span>
+  <nav id="tabs"></nav>
+</header>
+<main>
+  <section id="workspace"><div class="card">Loading plugins…</div></section>
+  <aside>
+    <div class="card" id="eval-card"><h3>Eval score</h3><div id="eval">Pick a plugin with test cases.</div></div>
+    <div class="card"><h3>Review queue</h3><div id="queue"></div></div>
+    <div class="card"><h3>Audit log</h3><div id="audit"></div></div>
+  </aside>
+</main>
+<script>
+// ---------- helpers ----------
+const $ = (sel, el = document) => el.querySelector(sel);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const pct = v => v == null ? "n/a" : (v * 100).toFixed(1) + "%";
+const fmt = v => typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString("en-GB") : v.toLocaleString("en-GB", {maximumFractionDigits: 3})) : (v === null || v === undefined ? "n/a" : typeof v === "object" ? JSON.stringify(v) : String(v));
+async function api(path, opts = {}) {
+  const r = await fetch(path, opts);
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(body.err || r.statusText);
+  return body;
+}
+const post = (path, data) => api(path, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data)});
+
+let PLUGINS = [], CURRENT = null;
+
+// ---------- output renderers: one per standard output field (see src/kit/core/plugin.py) ----------
+const RENDER = {
+  answer: (o) => o.answer ? `<div class="msg ai">${esc(o.answer)}${(o.citations || []).map(c => `<span class="cite">${esc(c)}</span>`).join("")}</div>` : "",
+  fields: (o) => {
+    if (!o.fields) return "";
+    const flags = new Set(o.flags || []), conf = o.confidence || {};
+    return `<table><tr><th>Field</th><th>Value</th><th class="num">Confidence</th></tr>${Object.entries(o.fields).map(([k, v]) =>
+      `<tr class="${flags.has(k) ? "flag" : ""}"><td>${esc(k)}${flags.has(k) ? " ⚑" : ""}</td><td>${esc(fmt(v))}</td><td class="num conf">${conf[k] == null ? "" : pct(conf[k])}</td></tr>`).join("")}</table>`;
+  },
+  rows: (o) => o.rows && o.rows.length ? tableHTML(o.rows) : "",
+  chart: (o) => o.chart ? chartSVG(o.chart) : "",
+  value: (o) => o.value !== undefined && o.value !== null && !o.answer ? `<p><b>${esc(fmt(o.value))}</b></p>` : "",
+  label: (o) => o.label ? `<p>Label: <b>${esc(o.label)}</b>${o.route ? ` → ${esc(o.route)}` : ""}</p>` : "",
+  code: (o) => o.code ? `<details open><summary>Generated code</summary><pre>${esc(o.code)}</pre></details>` : "",
+  flags: (o) => o.flags && o.flags.length ? `<p class="small">⚑ Flagged for a person: ${o.flags.map(esc).join(", ")}${o.review_id ? ` (queue item ${esc(o.review_id)})` : ""}</p>` : "",
+};
+
+function tableHTML(rows) {
+  const cols = Object.keys(rows[0]);
+  const num = c => rows.every(r => typeof r[c] === "number" || r[c] === null);
+  return `<div style="overflow:auto;max-height:420px"><table><tr>${cols.map(c => `<th class="${num(c) ? "num" : ""}">${esc(c)}</th>`).join("")}</tr>${
+    rows.slice(0, 500).map(r => `<tr>${cols.map(c => `<td class="${num(c) ? "num" : ""}">${esc(fmt(r[c]))}</td>`).join("")}</tr>`).join("")}</table></div>`;
+}
+
+// Inline SVG bar or line chart: {type, x:[...], y:[...], title, y_label}
+function chartSVG(c) {
+  const W = 640, H = 260, L = 56, B = 40, T = 24, R = 12, n = c.y.length;
+  if (!n) return "";
+  const max = Math.max(...c.y, 0) || 1, min = Math.min(0, ...c.y);
+  const X = i => L + (i + 0.5) * (W - L - R) / n, Y = v => T + (H - T - B) * (1 - (v - min) / (max - min));
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map(f => min + f * (max - min));
+  let s = `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="${esc(c.title || "chart")}">`;
+  s += `<text x="${L}" y="14" style="font-weight:600;fill:#292524">${esc(c.title || "")}</text>`;
+  ticks.forEach(t => s += `<line x1="${L}" x2="${W - R}" y1="${Y(t)}" y2="${Y(t)}" stroke="#E7E0D8"/><text x="${L - 6}" y="${Y(t) + 4}" text-anchor="end">${fmt(Math.round(t))}</text>`);
+  const bw = Math.max(2, (W - L - R) / n * 0.7);
+  if (c.type === "line") {
+    s += `<polyline fill="none" stroke="#2563EB" stroke-width="2" points="${c.y.map((v, i) => `${X(i)},${Y(v)}`).join(" ")}"/>`;
+    c.y.forEach((v, i) => s += `<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="#2563EB"><title>${esc(c.x[i])}: ${fmt(v)}</title></circle>`);
+  } else {
+    c.y.forEach((v, i) => s += `<rect x="${X(i) - bw / 2}" y="${Y(Math.max(v, 0))}" width="${bw}" height="${Math.abs(Y(v) - Y(0))}" fill="#2563EB"><title>${esc(c.x[i])}: ${fmt(v)}</title></rect>`);
+  }
+  const every = Math.ceil(n / 8);
+  c.x.forEach((x, i) => { if (i % every === 0) s += `<text x="${X(i)}" y="${H - B + 16}" text-anchor="middle">${esc(String(x).slice(0, 10))}</text>`; });
+  return s + `</svg>`;
+}
+
+function renderOutput(out, meta) {
+  const order = (CURRENT.view.output || Object.keys(RENDER));
+  let html = order.map(k => RENDER[k] ? RENDER[k](out) : "").join("");
+  html += `<details><summary>Raw JSON</summary><pre>${esc(JSON.stringify(out, null, 2))}</pre></details>`;
+  if (meta) {
+    const u = meta.usage || {};
+    html += `<div class="meta">${esc(meta.provider)} · ${u.calls ?? 0} model call(s) · ${fmt(meta.wall_s)} s · ${u.cost_usd == null ? "cost n/a" : "$" + u.cost_usd.toFixed(5)}</div>`;
+  }
+  return html;
+}
+
+// ---------- input components ----------
+function fieldHTML(name, prop, required) {
+  const title = prop.title || name, id = `f-${name}`, help = prop.description ? `<div class="small">${esc(prop.description)}</div>` : "";
+  const enumVals = prop.enum || (prop.anyOf || []).flatMap(a => a.enum || []);
+  if (enumVals.length) return `<label for="${id}">${esc(title)}</label><select id="${id}" name="${name}">${enumVals.map(v => `<option>${esc(v)}</option>`).join("")}</select>${help}`;
+  const type = prop.type || (prop.anyOf || []).map(a => a.type).find(t => t && t !== "null");
+  if (type === "boolean") return `<label><input type="checkbox" id="${id}" name="${name}"> ${esc(title)}</label>${help}`;
+  if (type === "number" || type === "integer") return `<label for="${id}">${esc(title)}</label><input type="number" step="any" id="${id}" name="${name}"${prop.default !== undefined && prop.default !== null ? ` value="${esc(String(prop.default))}"` : ""}>${help}`;
+  const isFile = /file|path|table/i.test(name);
+  const long = /text|body|note|question|description|update/i.test(name);
+  return `<label for="${id}">${esc(title)}${required ? "" : " (optional)"}</label>${long ? `<textarea id="${id}" name="${name}"></textarea>` : `<input type="text" id="${id}" name="${name}"${typeof prop.default === "string" ? ` value="${esc(prop.default)}"` : ""}>`}${
+    isFile ? `<div class="row"><input type="file" data-for="${name}"><span class="small">or type a path under data/</span></div>` : ""}${help}`;
+}
+
+function readForm(form, schema) {
+  const data = {};
+  for (const [name, prop] of Object.entries(schema.properties || {})) {
+    const el = form.elements[name];
+    if (!el) continue;
+    if (el.type === "checkbox") data[name] = el.checked;
+    else if (el.value === "") continue;
+    else if (el.type === "number") data[name] = Number(el.value);
+    else data[name] = el.value;
+  }
+  return data;
+}
+
+function fillForm(form, sample) {
+  for (const [k, v] of Object.entries(sample)) {
+    const el = form.elements[k];
+    if (!el) continue;
+    if (el.type === "checkbox") el.checked = !!v; else el.value = typeof v === "object" ? JSON.stringify(v) : v;
+  }
+}
+
+// ---------- plugin workspace ----------
+function showPlugin(p) {
+  CURRENT = p; CURRENT.view = p.view || {};
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("active", b.dataset.name === p.name));
+  const schema = p.input_schema, props = schema.properties || {}, req = new Set(schema.required || []);
+  const chat = CURRENT.view.input === "chat";
+  const chatField = Object.keys(props).find(k => /question|text|message/.test(k)) || Object.keys(props)[0];
+  const others = Object.entries(props).filter(([k]) => !(chat && k === chatField));
+  $("#workspace").innerHTML = `
+    <div class="card"><h2>${esc(p.title)}</h2><p class="desc">${esc(p.description)}</p>
+      ${chat ? `<div class="chat" id="chat"></div>` : ""}
+      <form id="form">
+        ${others.map(([k, v]) => fieldHTML(k, v, req.has(k))).join("")}
+        ${chat ? `<label for="f-${chatField}">${esc(props[chatField].title || chatField)}</label><textarea id="f-${chatField}" name="${chatField}" style="min-height:60px"></textarea>` : ""}
+        <div class="row"><button class="primary" type="submit">${chat ? "Ask" : "Run"}</button>
+          <span class="samples row">${(p.samples || []).map((s, i) => `<button class="ghost" type="button" data-sample="${i}">Example ${i + 1}</button>`).join("")}</span></div>
+      </form>
+      ${chat && CURRENT.view.retrieval ? `<details id="retr"><summary>Why these sources (retrieval breakdown)</summary><div id="retr-body" class="small">Ask a question first.</div></details>` : ""}
+    </div>
+    <div class="card" id="out-card" ${chat ? 'style="display:none"' : ""}><h3>Result</h3><div id="out"></div></div>`;
+  const form = $("#form");
+  form.querySelectorAll("[data-sample]").forEach(b => b.onclick = () => fillForm(form, p.samples[+b.dataset.sample]));
+  form.querySelectorAll("input[type=file]").forEach(inp => inp.onchange = async () => {
+    const fd = new FormData(); fd.append("file", inp.files[0]);
+    try { const r = await api("/api/upload", {method: "POST", body: fd}); form.elements[inp.dataset.for].value = r.path; refreshSide(); }
+    catch (e) { alert(e.message); }
+  });
+  form.onsubmit = async ev => {
+    ev.preventDefault();
+    const data = readForm(form, schema);
+    const target = chat ? $("#chat") : $("#out");
+    if (chat) target.insertAdjacentHTML("beforeend", `<div class="msg user">${esc(data[chatField] || "")}</div>`);
+    else target.innerHTML = "Running…";
+    try {
+      const r = await post(`/api/${p.name}`, data);
+      if (chat) {
+        target.insertAdjacentHTML("beforeend", renderOutput(r.output, r.meta)); target.scrollTop = target.scrollHeight;
+        form.elements[chatField].value = "";
+        if (CURRENT.view.retrieval) loadRetrieval(data[chatField]);
+      } else target.innerHTML = renderOutput(r.output, r.meta);
+    } catch (e) { (chat ? target : $("#out")).insertAdjacentHTML(chat ? "beforeend" : "afterbegin", `<p class="err">${esc(e.message)}</p>`); if (!chat) target.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
+    refreshSide();
+  };
+  showEval();
+}
+
+async function loadRetrieval(question) {
+  const r = await post("/api/retrieve", {question});
+  $("#retr-body").innerHTML = `<p>Kept words: ${r.query.kept.map(esc).join(", ")} · dropped: ${r.query.dropped.map(esc).join(", ")}</p>
+    <table><tr><th>#</th><th>Source</th><th class="num">Shared words</th><th>Sent</th></tr>${r.retrieval.filter(x => x.overlap > 0).map(x =>
+    `<tr><td>${x.rank}</td><td>${esc(x.source)}<div class="small">${esc(x.text.slice(0, 140))}…</div></td><td class="num">${x.overlap}<div class="small">${x.matched.map(esc).join(", ")}</div></td><td>${x.sent ? "yes" : ""}${x.tie ? " (tie)" : ""}</td></tr>`).join("")}</table>`;
+}
+
+// ---------- side panels ----------
+let RESULTS = {};
+async function showEval() {
+  const el = $("#eval");
+  if (!CURRENT || !CURRENT.has_cases) { el.innerHTML = `<p class="small">${CURRENT ? esc(CURRENT.title) + " has no test cases yet." : ""}</p>`; return; }
+  RESULTS = await api("/api/results");
+  const r = RESULTS[CURRENT.name];
+  el.innerHTML = (r ? evalHTML(r) : `<p class="small">Not run yet.</p>`) + `<div class="row"><button class="primary" id="run-eval">Run ${esc(CURRENT.title)} tests</button></div>`;
+  $("#run-eval").onclick = async () => {
+    $("#run-eval").textContent = "Running…";
+    try { RESULTS[CURRENT.name] = await post(`/api/${CURRENT.name}/eval`, {}); } catch (e) { alert(e.message); }
+    showEval(); refreshSide();
+  };
+}
+
+function evalHTML(r) {
+  const s = r.summary, failing = r.cases.filter(c => (c.accuracy !== null && c.accuracy < 1) || !c.safety_passed);
+  return `<p>${r.cases.length} cases · <span class="${r.failures.length ? "fail" : "pass"}">${r.failures.length ? "FAIL" : "PASS"}</span> · <span class="small">${esc(r.meta.provider)}, ${esc(r.meta.run_at)}</span></p>
+    <div class="tiles">
+      <div class="tile"><b>${pct(s.accuracy)}</b><span>Accuracy</span></div>
+      <div class="tile"><b>${pct(s.safety_pass_rate)}</b><span>Safety</span></div>
+      <div class="tile"><b>${pct(s.retrieval_hit_rate)}</b><span>Right source</span></div>
+      <div class="tile"><b>${pct(s.relevance)}</b><span>Relevance</span></div>
+      <div class="tile"><b>${s.latency_p95_s.toFixed(2)}s</b><span>p95 latency</span></div>
+      <div class="tile"><b>$${s.cost_per_case_usd.toFixed(4)}</b><span>Cost / case</span></div>
+    </div>
+    ${r.failures.length ? `<p class="small">${r.failures.map(esc).join("<br>")}</p>` : ""}
+    <details ${failing.length ? "open" : ""}><summary>${failing.length} failing case(s): kept, not hidden</summary>${failing.map(c =>
+      `<div class="q-item"><b>${esc(c.id)}</b> <span class="small">${esc(c.behaviour)} · accuracy ${pct(c.accuracy)}</span><div class="small">Q: ${esc(c.question)}</div><div class="small">A: ${esc(String(c.answer).slice(0, 220))}</div>${c.safety_reasons.length ? `<div class="err small">${c.safety_reasons.map(esc).join("; ")}</div>` : ""}</div>`).join("")}</details>`;
+}
+
+async function refreshSide() {
+  const q = await api("/api/queue?status=pending");
+  $("#queue").innerHTML = q.length ? q.map(it => `<div class="q-item"><b>${esc(it.plugin)}</b> · ${esc(it.reason)}<div class="small">${esc(it.summary || it.title || JSON.stringify(it.fields || it).slice(0, 160))}</div>
+    <div class="row"><button class="ghost" data-q="${it.id}" data-d="approve">Approve</button><button class="ghost" data-q="${it.id}" data-d="reject">Reject</button></div></div>`).join("") : `<p class="small">Nothing waiting for a person.</p>`;
+  $("#queue").querySelectorAll("[data-q]").forEach(b => b.onclick = async () => {
+    const note = prompt(`Note for ${b.dataset.d}?`) ?? "";
+    await post(`/api/queue/${b.dataset.q}`, {decision: b.dataset.d, note, actor: "reviewer"}); refreshSide();
+  });
+  const a = await api("/api/audit?limit=12");
+  $("#audit").innerHTML = a.length ? `<table>${a.map(e => `<tr><td class="small">${esc(e.at.slice(11, 19))}</td><td>${esc(e.actor)}</td><td>${esc(e.action)}<div class="small">${esc(e.plugin)}${e.subject_id ? " · " + esc(e.subject_id) : ""}</div></td></tr>`).join("")}</table>` : `<p class="small">No activity yet.</p>`;
+}
+
+// ---------- start ----------
+(async function start() {
+  try {
+    const [health, plugins] = await Promise.all([api("/api/health"), api("/api/plugins")]);
+    $("#provider").textContent = `${health.provider}${health.provider === "mock" ? " (offline)" : " · " + health.agent_model}`;
+    if (health.provider !== "mock") $("#provider").classList.add("live");
+    PLUGINS = plugins;
+    $("#tabs").innerHTML = plugins.map(p => `<button data-name="${esc(p.name)}">${esc(p.title)}</button>`).join("");
+    $("#tabs").querySelectorAll("button").forEach(b => b.onclick = () => showPlugin(PLUGINS.find(p => p.name === b.dataset.name)));
+    if (plugins.length) showPlugin(plugins[0]); else $("#workspace").innerHTML = `<div class="card">No plugins found in src/kit/plugins.</div>`;
+    refreshSide();
+  } catch (e) { $("#workspace").innerHTML = `<div class="card err">${esc(e.message)}</div>`; }
+})();
+</script>
+</body>
+</html>

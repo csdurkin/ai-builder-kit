@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
+import re
 from pathlib import Path
 
 TEXT_TYPES = {".md", ".txt"}
@@ -58,7 +59,9 @@ def load_file(path: str | Path) -> list[Chunk]:
         from pypdf import PdfReader
         chunks = []
         for number, page in enumerate(PdfReader(str(p)).pages, start=1):
-            chunks += _paragraphs((page.extract_text() or "").replace("\r", ""), p.name, number)
+            text = (page.extract_text() or "").replace("\r", "")
+            text = re.sub(r"(?<!\n)\n(?!\n)", " ", text)   # PDF lines wrap mid-sentence: join single breaks, keep blank-line paragraphs
+            chunks += _paragraphs(text, p.name, number)
         return chunks
     if ext == ".docx":
         import docx

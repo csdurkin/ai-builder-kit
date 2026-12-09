@@ -1,0 +1,9 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+Transfer note WTN-2026-11-0431
+Date: 2026-11-05
+Carrier: Northline Haulage Ltd
+Description: commercial residual waste, code not shown on driver copy
+Weight: 19.9 tonnes
+Origin: Bradford depot
+Destination: Aire Valley 1

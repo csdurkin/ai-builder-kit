@@ -1,0 +1,3 @@
+# Optional real-model SDKs. Install only what you will use.
+openai>=1.60        # Azure OpenAI and OpenAI
+anthropic>=0.40     # Anthropic

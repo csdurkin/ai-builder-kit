@@ -1,0 +1,8 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+wtn ref WTN-2026-11-0419 ... driver: T. Okafor
+Tues 4th November 2026, came in about 14:20
+haulier - Pennine Waste Services
+load 18.4t residual waste (ewc 200301)
+from: Wakefield HWRC
+to AV2 bunker 3

@@ -1,5 +1,6 @@
 # Proves the ported eval core matches the harness: the harness's 20 Strunk cases, run through the kit with the mock,
 # must give the harness's own mock summary (tests/parity/harness_mock_summary.json).
+# AUTHORSHIP: drafted by Claude; reviewed by Connor.
 import json
 from pathlib import Path
 

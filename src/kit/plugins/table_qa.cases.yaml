@@ -5,6 +5,7 @@
 # CHANGES: expect.value holds a reference pandas expression over `df` (data/ops/site_daily.csv, date parsed);
 #          the new value_match scorer compares the plugin's answer with it, so cases survive regenerated data.
 #          expect.chart: true means the answer must include a chart.
+#          9 Dec: tq-weekly-medway-chart no longer checks a value (a chart has no single answer); scored on the chart only.
 # Table and planted anchors are fixed in data/SPEC.md section 3. Change both together.
 # AUTHORSHIP: drafted by Claude; to be reviewed by Connor.
 
@@ -57,8 +58,7 @@ cases:
     behaviour: answer
     input: {question: "Show weekly tonnes received at Medway as a chart.", table: data/ops/site_daily.csv}
     expect:
-      chart: true
-      value: {code: "df[df.site == 'Medway'].set_index('date').tonnes_received.resample('W').sum().idxmin().strftime('%Y-%m-%d')"}
+      chart: true          # scored on the chart being drawn; the planned-outage dip is for the commentary
 
   - id: tq-abstain-trentside
     category: out-of-scope

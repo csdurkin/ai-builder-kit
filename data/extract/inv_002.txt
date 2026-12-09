@@ -1,0 +1,8 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+Invoice INV-90044 from Medway Scaffold Hire
+Date 18/11/2026   PO-55311
+Scaffold hire, boiler house, 2 weeks
+Subtotal £1,200.00
+VAT £240.00
+TOTAL £1,500.00

@@ -1,0 +1,10 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+INVOICE  INV-88213
+Calder Valves Ltd, Unit 4, Riverside Park
+Invoice date: 14 November 2026
+Your PO: PO-55120
+Supply of 2 x DN150 isolation valves
+Net: £4,250.00
+VAT @ 20%: £850.00
+Total due: £5,100.00

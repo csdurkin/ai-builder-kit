@@ -1,4 +1,5 @@
 # Test setup: put src/ on the path and give every test its own state folder, so tests never touch results/.
+# AUTHORSHIP: drafted by Claude; reviewed by Connor.
 import sys
 from pathlib import Path
 

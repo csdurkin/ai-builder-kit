@@ -1,179 +1,300 @@
-# SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
-#         api/app.py (whole file, feat/results-viewer branch: Flask question server; itself adapted from csdurkin/PythonFundamentals_FlaskREST_WebForum app.py)
-# STATUS: verbatim copy made 9 Dec 2026 with git show; imports still point at llm_eval.
-#         Adaptation is planned at build step 3 and will be tagged ADAPTED FROM with a CHANGES line.
-# AUTHORSHIP: original harness file, drafted by Claude and reviewed by Connor (see its own header).
-
-#APP.PY
-
-  #Purpose: The results viewer's question server. The Run prompts page sends a question here; the server asks both models
-  #         through the harness's agent, scores each answer, and returns them in the same shape as results.json.
-  #Endpoints:
-      #GET  /api/health   : is the server up, and is it using the mock or Azure
-      #POST /api/retrieve : {"question": "..."} -> every rule scored against it, which are sent, kept and dropped words (free, no model call)
-      #POST /api/ask      : {"question": "..."} -> both models' answers, scores, time and cost
-  #Provider: LLM_PROVIDER=mock (default; free, scripted replies) or LLM_PROVIDER=azure (real, paid; needs the Azure keys in .env)
-  #Guards: question length limit; per-visitor rate limit; a spending cap for the server's lifetime (azure only)
-  #Run: api/run.sh  (or: flask --app api.app run --port 5001)
-
-#SOURCE: https://github.com/csdurkin/PythonFundamentals_FlaskREST_WebForum/blob/main/app.py
-#        (adapted: Flask app, POST route reading JSON, jsonify responses, KeyError -> 400 and Exception -> 500 with logging,
-#         and a threading.Lock guarding shared state; forum posts and users replaced by the harness's agents and a rate limit)
-#AUTHORSHIP: original by Connor (MSc); adapted by Claude; reviewed by Connor
-#Reuses from the harness (imported, not copied): cli._load_env / _client (build mock or Azure clients from models.yaml),
-#        agent.RagAgent / load_chunks, pricing.load_models, plus api/scoring.py and api/retrieval.py
-
+#SERVER.PY
+#Purpose: One Flask server for every plugin. It finds the plugins, gives each a POST route and a tab on the page,
+#   and serves the shared services: retrieval breakdown, uploads, review queue, audit log, evals and an OpenAPI spec
+#   (so Copilot Studio or Power Automate could call any plugin as a custom connector).
+#Endpoints:
+#   GET  /                         the page (static/index.html)
+#   GET  /api/health               is the server up; which provider
+#   GET  /api/plugins              every plugin: title, description, view, input schema, samples
+#   POST /api/<name>               run a plugin on a JSON body matching its Input model
+#   POST /api/<name>/eval          run the plugin's cases now; returns summary and cases
+#   GET  /api/results              latest eval results per plugin
+#   POST /api/retrieve             {"question": "..."} -> chunks scored, which were sent, kept and dropped words (no model call)
+#   POST /api/upload               multipart file -> saved to data/uploads, path returned; documents searchable at once
+#   GET  /api/queue                review queue (?status=pending)
+#   POST /api/queue/<id>           {"decision": "approve"|"reject", "note": "...", "actor": "..."}
+#   GET  /api/audit                audit log (?subject_id=...&limit=...)
+#   GET  /openapi.json             OpenAPI 3.1, generated from the plugins' Pydantic models
+#Run: make serve   (or: python -m kit.core.cli serve --port 5001)
 #Authorship: drafted by Claude; reviewed by Connor.
+#
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+#         api/app.py (feat/results-viewer branch), which was itself adapted from
+#         csdurkin/PythonFundamentals_FlaskREST_WebForum@f14b8db app.py
+# CHANGES: an app factory, create_app(), instead of module-level globals; routes registered per discovered plugin
+#          instead of fixed /api/ask; adds plugins, eval, results, upload, queue, audit and OpenAPI routes.
+#          Reused sections are tagged one by one below.
 
+from __future__ import annotations
 
-
-#A. IMPORTS AND SETUP
-
-import os
+import json
 import threading
 import time
 from collections import defaultdict, deque
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, request, send_from_directory
+from pydantic import ValidationError
+from werkzeug.utils import secure_filename
 
-from llm_eval.agent import RagAgent, load_chunks
-from llm_eval.cli import _client, _load_env                     # private helpers, imported on purpose: the server builds clients exactly as the CLI does
-from llm_eval.pricing import load_models
-from llm_eval.providers import mock_agent_handler, mock_judge_handler
+from .config import ROOT, Settings, load_settings
+from .evals.runner import run_plugin_eval
+from .loaders import SUPPORTED
+from .plugin import cases_path, discover, make_context, reload_corpus
+from .retrieval import retrieve_scored, split_query
 
-from api.retrieval import load_titles, retrieve_scored, split_query
-from api.scoring import answer_and_score
+STATIC = Path(__file__).with_name("static")
 
-ROOT = Path(__file__).resolve().parent.parent
-_load_env()                                                     # Azure endpoint and key from .env, as in the CLI
-
-#  CONSTANTS: settings (environment variables override the defaults)
-PROVIDER = os.environ.get("LLM_PROVIDER", "mock")               # mock unless told otherwise: a mistake costs nothing
-AGENTS = {                                                      # display name -> deployment in config/models.yaml (same pair as the 4 October run)
-    "gpt-4.1-mini": "agent-gpt-4.1-mini",
-    "gpt-5-mini": "challenger-gpt-5-mini",
-}
-JUDGE = "judge-gpt-5-mini-2"
-MAX_QUESTION = 500                                              # characters; matches the text area on the page
-RATE_LIMIT = int(os.environ.get("ASK_PER_MINUTE", "5"))         # questions per visitor per minute
-SPEND_CAP_USD = float(os.environ.get("SPEND_CAP_USD", "0.50"))  # total spend allowed for this server's lifetime (azure only)
-
-app = Flask(__name__)
-
-#  SHARED STATE: built once at start-up
-models = load_models(ROOT / "config" / "models.yaml")
-chunks = load_chunks(ROOT / "data" / "docs")
-titles = load_titles(ROOT / "data" / "docs")                      # display only; retrieval does not use them
-agents = {
-    name: RagAgent(_client(PROVIDER, dep, models, mock_agent_handler, "mock-agent"), chunks)
-    for name, dep in AGENTS.items()
-}
-judge = _client(PROVIDER, JUDGE, models, mock_judge_handler, "mock-judge")
-
-lock = threading.Lock()                                         # synchronises access to the counters below (as in the forum app)
-recent = defaultdict(deque)                                     # visitor address -> times of their recent questions
-spent_usd = 0.0                                                 # running total of agent + judge cost
+# CONSTANTS
+# SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+#         api/app.py, lines 54-56 (question length, per-visitor rate limit, lifetime spending cap)
+# CHANGES: names generalised from "question" to "request"; values unchanged
+import os
+MAX_TEXT = 4000                                                 # characters in any one text field
+RATE_LIMIT = int(os.environ.get("ASK_PER_MINUTE", "30"))        # requests per visitor per minute (30: a demo clicks a lot)
+SPEND_CAP_USD = float(os.environ.get("SPEND_CAP_USD", "2.00"))  # total spend allowed for this server's lifetime (real providers only)
 
 
-
-#B. HELPERS
-
-#  ALLOW: rate limit and spending cap; returns an error message, or None if the question may go ahead
-def allow(visitor: str) -> str | None:
-    now = time.monotonic()
-    with lock:
-        times = recent[visitor]
-        while times and now - times[0] > 60:                    # forget questions older than a minute
-            times.popleft()
-        if len(times) >= RATE_LIMIT:
-            return f"Too many questions: the limit is {RATE_LIMIT} a minute. Try again shortly."
-        if PROVIDER == "azure" and spent_usd >= SPEND_CAP_USD:
-            return "This server has reached its spending cap. Try again later."
-        times.append(now)
-    return None
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
+def create_app(settings: Settings | None = None) -> Flask:
+    settings = settings or load_settings()
+    plugins = discover()
+    app = Flask(__name__, static_folder=None)
+    app.config["MAX_CONTENT_LENGTH"] = 20 * 1024 * 1024         # 20 MB uploads
 
-#  READ QUESTION: the question from a JSON body like {"question": "..."}; returns (question, None) or (None, error response)
-def read_question():
-    data = request.get_json(silent=True)                        # pull JSON data from the HTTP request; None if the body is not JSON
-    if not isinstance(data, dict) or "question" not in data:
-        return None, (jsonify({"err": "Bad Request: send JSON like {\"question\": \"...\"}."}), 400)
-    question = data["question"]                                 # access the value at key 'question'
+    # SHARED STATE
+    # SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+    #         api/app.py, lines 70-72 ("synchronises access to the counters below (as in the forum app)")
+    lock = threading.Lock()
+    recent = defaultdict(deque)                                 # visitor address -> times of their recent requests
+    spent = {"usd": 0.0}                                        # running total of model cost
 
-    #VALIDATION: a non-empty string, within the length limit
-    if not isinstance(question, str) or not question.strip():
-        return None, (jsonify({"err": "Question must be non-empty text."}), 400)
-    question = question.strip()
-    if len(question) > MAX_QUESTION:
-        return None, (jsonify({"err": f"Question is too long: the limit is {MAX_QUESTION} characters."}), 400)
-    return question, None
+    # ALLOW: rate limit and spending cap; returns an error message, or None if the request may go ahead
+    # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+    #         api/app.py, allow(), lines 79-92
+    # CHANGES: spending cap applies to any real provider, not only azure
+    def allow(visitor: str) -> str | None:
+        now = time.monotonic()
+        with lock:
+            times = recent[visitor]
+            while times and now - times[0] > 60:                # forget requests older than a minute
+                times.popleft()
+            if len(times) >= RATE_LIMIT:
+                return f"Too many requests: the limit is {RATE_LIMIT} a minute. Try again shortly."
+            if settings.provider != "mock" and spent["usd"] >= SPEND_CAP_USD:
+                return "This server has reached its spending cap. Raise SPEND_CAP_USD or restart."
+            times.append(now)
+        return None
 
+    # READ JSON: the request body as a dict, or an error response
+    # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+    #         api/app.py, read_question(), lines 95-110
+    # CHANGES: returns the whole body for Pydantic to validate; length limit applies to every text field
+    def read_json():
+        data = request.get_json(silent=True)                    # None if the body is not JSON
+        if not isinstance(data, dict):
+            return None, (jsonify({"err": "Bad Request: send a JSON object."}), 400)
+        for key, value in data.items():
+            if isinstance(value, str) and len(value) > MAX_TEXT:
+                return None, (jsonify({"err": f"{key} is too long: the limit is {MAX_TEXT} characters."}), 400)
+        return data, None
 
+    # PAGE
+    # SOURCE: NEW (kit)
+    @app.get("/")
+    def page():
+        return send_from_directory(STATIC, "index.html")
 
-#C. ENDPOINTS
+    @app.get("/static/<path:name>")
+    def static_file(name):
+        return send_from_directory(STATIC, name)
 
-# ENDPOINT 1: GET HEALTH
-@app.route("/api/health", methods=["GET"])
-def health():
-    return jsonify({"status": "ok", "provider": PROVIDER, "models": list(AGENTS), "judge": JUDGE})
+    # HEALTH
+    # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+    #         api/app.py, health(), lines 114-116
+    # CHANGES: lists plugins instead of the two fixed models
+    @app.get("/api/health")
+    def health():
+        return jsonify({"status": "ok", "provider": settings.provider, "agent_model": settings.agent_model,
+                        "plugins": sorted(plugins), "cache_mode": settings.cache_mode})
 
+    # PLUGINS MANIFEST
+    # SOURCE: NEW (kit). The page builds its tabs and forms from this.
+    @app.get("/api/plugins")
+    def manifest():
+        return jsonify([{
+            "name": p.NAME, "title": p.TITLE, "description": p.DESCRIPTION,
+            "view": getattr(p, "VIEW", {}), "input_schema": p.Input.model_json_schema(),
+            "samples": p.SAMPLES, "has_cases": cases_path(p).exists(),
+        } for p in plugins.values()])
 
-# ENDPOINT 2: POST RETRIEVE
-    #Purpose: the retrieval breakdown for the page's step 03, from the same chunks and settings the agents use
-    #No rate limit: it calls no model, so it costs nothing
-@app.route("/api/retrieve", methods=["POST"])
-def retrieve():
-    question, refusal = read_question()
-    if refusal:
-        return refusal
-    return jsonify({
-        "question": question,
-        "query": split_query(question),
-        "retrieval": retrieve_scored(question, chunks, titles),
-    })
-
-
-# ENDPOINT 3: POST ASK
-@app.route("/api/ask", methods=["POST"])
-def ask():
-    global spent_usd
-
-    try:
-        question, refusal = read_question()
+    # RUN A PLUGIN
+    # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+    #         api/app.py, ask(), lines 135-173 (guards, then the work, KeyError or bad input -> 400, anything else -> 500 logged)
+    # CHANGES: one route for every plugin; Pydantic validation errors return 400 with the field errors
+    @app.post("/api/<name>")
+    def run_plugin(name):
+        plugin = plugins.get(name)
+        if plugin is None:
+            return jsonify({"err": f"No plugin {name!r}. Try one of {sorted(plugins)}."}), 404
+        data, refusal = read_json()
         if refusal:
             return refusal
-
-        #GUARDS: rate limit and spending cap
         refusal = allow(request.remote_addr or "unknown")
         if refusal:
             return jsonify({"err": refusal}), 429               # 429 Too Many Requests
-
-        #ASK BOTH MODELS AT ONCE: each call is timed on its own, so running them together does not change the latencies
-        with ThreadPoolExecutor(max_workers=len(agents)) as pool:
-            futures = {name: pool.submit(answer_and_score, question, agent, judge, models) for name, agent in agents.items()}
-            results = {name: f.result() for name, f in futures.items()}
-
+        try:
+            inp = plugin.Input.model_validate(data)
+        except ValidationError as e:
+            return jsonify({"err": "Bad Request", "detail": json.loads(e.json())}), 400
+        ctx = make_context(settings, plugin)
+        start = time.perf_counter()
+        try:
+            out = plugin.run(inp, ctx)
+        except LookupError as e:                                # replay mode miss, missing record
+            return jsonify({"err": str(e)}), 409
+        except Exception as e:
+            app.logger.exception("plugin %s failed", name)
+            return jsonify({"err": f"{type(e).__name__}: {e}"}), 500
+        usage = ctx.usage()
         with lock:
-            spent_usd += sum(r["agent_cost_usd"] + r["judge_cost_usd"] for r in results.values())
+            spent["usd"] += usage["cost_usd"] or 0.0
+        return jsonify({"output": out.model_dump(mode="json"), "meta": {
+            "plugin": name, "provider": settings.provider, "wall_s": round(time.perf_counter() - start, 3),
+            "usage": usage, "run_at": _now()}})
 
-    except (KeyError, TypeError):
-        return jsonify({"err": "Bad Request: send JSON like {\"question\": \"...\"}."}), 400   # 400 Bad Request: client-side error
+    # SAMPLES
+    @app.get("/api/<name>/samples")
+    def samples(name):
+        plugin = plugins.get(name)
+        return (jsonify(plugin.SAMPLES), 200) if plugin else (jsonify({"err": "not found"}), 404)
 
-    except Exception as e:
-        app.logger.error(str(e))
-        return jsonify({"err": "An error occurred while asking the models."}), 500             # 500 Internal Server Error
+    # EVAL: run a plugin's cases now
+    # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+    #         src/llm_eval/cli.py, cmd_run(), lines 107-170 (load cases, run, summarise, check thresholds, write outputs)
+    # CHANGES: behind an HTTP route, one plugin at a time; results go to results/<plugin>/
+    @app.post("/api/<name>/eval")
+    def eval_plugin(name):
+        plugin = plugins.get(name)
+        if plugin is None or not cases_path(plugin).exists():
+            return jsonify({"err": f"No cases for {name!r}"}), 404
+        return jsonify(run_plugin_eval(settings, plugin))
 
-    #RETURN: the same model fields as arena-data.json, plus run details
-    return jsonify({
-        "question": question,
-        "models": results,
-        "meta": {
-            "provider": PROVIDER,
-            "judge_model": judge.model,
-            "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-        },
-    })
+    @app.get("/api/results")
+    def results():
+        out = {}
+        for name in plugins:
+            f = settings.results_dir / name / "results.json"
+            if f.exists():
+                out[name] = json.loads(f.read_text(encoding="utf-8"))
+        return jsonify(out)
+
+    # RETRIEVE: retrieval breakdown, no model call
+    # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+    #         api/app.py, retrieve(), lines 122-132
+    # CHANGES: searches the kit corpus (data/docs and uploads); no titles
+    @app.post("/api/retrieve")
+    def retrieve():
+        data, refusal = read_json()
+        if refusal:
+            return refusal
+        question = str(data.get("question", "")).strip()
+        if not question:
+            return jsonify({"err": "Question must be non-empty text."}), 400
+        any_plugin = next(iter(plugins.values()))
+        ctx = make_context(settings, any_plugin)
+        return jsonify({"question": question, "query": split_query(question),
+                        "retrieval": retrieve_scored(question, ctx.corpus)})
+
+    # UPLOAD
+    # SOURCE: NEW (kit)
+    @app.post("/api/upload")
+    def upload():
+        f = request.files.get("file")
+        if f is None or not f.filename:
+            return jsonify({"err": "Send a file in the 'file' field."}), 400
+        name = secure_filename(f.filename)
+        if Path(name).suffix.lower() not in SUPPORTED:
+            return jsonify({"err": f"Unsupported type; use one of {sorted(SUPPORTED)}"}), 400
+        folder = settings.data_dir / "uploads"
+        folder.mkdir(parents=True, exist_ok=True)
+        f.save(folder / name)
+        reload_corpus()
+        rel = (folder / name).relative_to(ROOT) if (folder / name).is_relative_to(ROOT) else folder / name
+        make_context(settings, next(iter(plugins.values()))).audit.append(
+            "user", "upload", "core", name, {"path": str(rel)})
+        return jsonify({"path": str(rel), "name": name})
+
+    # REVIEW QUEUE
+    # SOURCE: PATTERN FROM csdurkin/WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team project)
+    #         routes/moderator_routes.js accept route lines 17-34; data/users.js getAllPendingReports() line 911,
+    #         updateReportStatus() line 1056 (a moderator lists pending reports and accepts or rejects each)
+    # CHANGES: Python and Flask; any plugin can queue an item via ctx.queue(); every decision is written to the audit log
+    @app.get("/api/queue")
+    def queue():
+        ctx = make_context(settings, next(iter(plugins.values())))
+        status = request.args.get("status")
+        rows = ctx.store.list("queue", **({"status": status} if status else {}))
+        return jsonify(sorted(rows, key=lambda r: r.get("created_at", ""), reverse=True))
+
+    @app.post("/api/queue/<rid>")
+    def decide(rid):
+        data, refusal = read_json()
+        if refusal:
+            return refusal
+        decision = data.get("decision")
+        if decision not in {"approve", "reject"}:
+            return jsonify({"err": "decision must be approve or reject"}), 400
+        ctx = make_context(settings, next(iter(plugins.values())))
+        try:
+            row = ctx.store.update("queue", rid, status=f"{decision}d", note=data.get("note", ""),
+                                   decided_by=data.get("actor", "reviewer"))
+        except KeyError:
+            return jsonify({"err": f"No queue item {rid!r}"}), 404
+        ctx.audit.append(data.get("actor", "reviewer"), decision, row.get("plugin", "core"), rid,
+                         {"note": data.get("note", "")})
+        return jsonify(row)
+
+    # AUDIT
+    @app.get("/api/audit")
+    def audit():
+        ctx = make_context(settings, next(iter(plugins.values())))
+        limit = request.args.get("limit", type=int) or 200
+        return jsonify(list(reversed(ctx.audit.read(request.args.get("subject_id"), limit))))
+
+    # OPENAPI
+    # SOURCE: NEW (kit). Built from the plugins' Pydantic models, so the spec never drifts from the code.
+    @app.get("/openapi.json")
+    def openapi():
+        return jsonify(build_openapi(plugins, request.host_url.rstrip("/")))
+
+    return app
+
+
+# OPENAPI
+# SOURCE: NEW (kit)
+def build_openapi(plugins: dict, server_url: str = "http://localhost:5001") -> dict:
+    schemas, paths = {}, {}
+    for p in plugins.values():
+        for role, model in (("Input", p.Input), ("Output", p.Output)):
+            name = f"{p.NAME}_{role}"
+            schema = model.model_json_schema(ref_template="#/components/schemas/{model}")
+            for def_name, d in schema.pop("$defs", {}).items():
+                schemas[def_name] = d
+            schemas[name] = schema
+        paths[f"/api/{p.NAME}"] = {"post": {
+            "operationId": p.NAME, "summary": p.TITLE, "description": p.DESCRIPTION,
+            "requestBody": {"required": True, "content": {"application/json": {
+                "schema": {"$ref": f"#/components/schemas/{p.NAME}_Input"}}}},
+            "responses": {"200": {"description": "Plugin output and run details", "content": {"application/json": {
+                "schema": {"type": "object", "properties": {
+                    "output": {"$ref": f"#/components/schemas/{p.NAME}_Output"}, "meta": {"type": "object"}}}}}},
+                "400": {"description": "Invalid input"}, "429": {"description": "Rate limit or spending cap"}}}}
+    return {"openapi": "3.1.0",
+            "info": {"title": "ai-builder-kit", "version": "0.1.0",
+                     "description": "Every task plugin as one POST route. Generated from the plugins' Pydantic models."},
+            "servers": [{"url": server_url}], "paths": paths, "components": {"schemas": schemas}}

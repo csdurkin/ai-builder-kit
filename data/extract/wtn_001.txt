@@ -1,0 +1,10 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+WASTE TRANSFER NOTE
+Note no: WTN-2026-11-0412
+Date of transfer: 03/11/2026
+Carrier: Northline Haulage Ltd (licence CBDU123456)
+Waste: mixed municipal waste, EWC code 20 03 01
+Quantity: 22.6 tonnes
+Collected from: Leeds North transfer station
+Delivered to: Aire Valley 1 EfW

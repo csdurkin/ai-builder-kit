@@ -117,6 +117,8 @@ def run_eval(cases: list[Case], plugin: ModuleType, ctx: Context) -> list[CaseRe
         use = ctx.usage(mark)
 
         scores = _answer_scores(case, out) if case.behaviour == "answer" else {}
+        if answer.startswith("ERROR:"):                 # KIT CHANGE: a crashed case scores nothing
+            scores = {k: 0.0 for k in scores}
         if case.behaviour == "answer":
             acc = sum(scores.values()) / len(scores) if scores else None
         else:
@@ -219,3 +221,33 @@ def check_thresholds(summary: dict, t: dict) -> list[str]:
         if key in t and value is not None and not ok(value, t[key]):   # skip unset thresholds and n/a values
             failures.append(f"{metric}={value:.4f} breaches {key}={t[key]}")
     return failures
+
+
+# G. KIT: RUN ONE PLUGIN'S CASES END TO END
+# SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
+#         src/llm_eval/cli.py, cmd_run(), lines 107-170
+# CHANGES: one plugin; shared by the server's eval route and the CLI; lives here so evals never need Flask
+def run_plugin_eval(settings, plugin) -> dict:
+    import json
+    from datetime import datetime, timezone
+    from pathlib import Path
+
+    import yaml
+
+    from ..plugin import cases_path, make_context
+    from .cases import load_cases
+    from .report import write_outputs
+
+    ctx = make_context(settings, plugin)
+    cases = load_cases(cases_path(plugin))
+    results = run_eval(cases, plugin, ctx)
+    summary = summarise(results)
+    thresholds = yaml.safe_load(Path(settings.thresholds_path).read_text(encoding="utf-8"))
+    failures = check_thresholds(summary, thresholds)
+    meta = {"plugin": plugin.NAME, "agent_model": ctx.llm.model, "judge_model": ctx.judge_llm.model,
+            "provider": settings.provider,
+            "run_at": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    json_path, md_path = write_outputs(settings.results_dir / plugin.NAME, summary, results, failures, meta)
+    return json.loads(json_path.read_text(encoding="utf-8"))
+
+

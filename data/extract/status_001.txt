@@ -1,0 +1,7 @@
+[SYNTHETIC SAMPLE: invented for a hackathon kit. Not enfinium data or policy.]
+
+Subject: Turbine overhaul, Medway: weekly update
+Status: AMBER
+Overhaul still on track technically but the generator rewind slot at the OEM has moved, so mechanical
+completion now expected 26 February 2027 (was 30 January). Next milestone: mechanical completion.
+Main risk: OEM workshop capacity.

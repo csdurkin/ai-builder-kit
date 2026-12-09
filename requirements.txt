@@ -1,0 +1,9 @@
+# Core: everything `make demo` needs. No network needed at run time.
+pyyaml>=6
+pydantic>=2.6
+flask>=3.0
+pandas>=2.1
+openpyxl>=3.1
+pypdf>=4.0
+python-docx>=1.1
+python-dotenv>=1.0

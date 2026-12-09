@@ -30,7 +30,6 @@ import importlib
 import pkgutil
 import time
 from dataclasses import dataclass, field
-from functools import cached_property
 from pathlib import Path
 from types import ModuleType
 
@@ -40,6 +39,13 @@ from .loaders import Chunk, load_dir
 from .pricing import cost_usd, load_models
 from .providers import LLMClient, LLMResult, make_client, mock_judge_handler
 from .storage import AuditLog, Store
+
+_CORPUS: dict[str, list[Chunk]] = {}
+
+
+def reload_corpus() -> None:
+    _CORPUS.clear()
+
 
 REQUIRED = ("NAME", "TITLE", "DESCRIPTION", "Input", "Output", "SAMPLES", "run", "mock_reply")
 
@@ -59,10 +65,13 @@ class Context:
     audit: AuditLog
     calls: list[dict] = field(default_factory=list)       # every model call in this context: tokens, latency, cost
 
-    @cached_property
+    @property
     def corpus(self) -> list[Chunk]:
-        """Documents in data/docs, loaded on first use and kept."""
-        return load_dir(self.settings.data_dir / "docs")
+        """Documents in data/docs plus data/uploads, loaded once per process and shared; reload_corpus() refreshes."""
+        key = str(self.settings.data_dir)
+        if key not in _CORPUS:
+            _CORPUS[key] = load_dir(self.settings.data_dir / "docs") + load_dir(self.settings.data_dir / "uploads")
+        return _CORPUS[key]
 
     def _cost(self, r: LLMResult) -> float | None:
         try:
