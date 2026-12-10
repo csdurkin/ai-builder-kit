@@ -87,6 +87,9 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
   .track span.past { background:#DCFCE7; color:var(--ok); } .track span.now { background:var(--accent); color:#fff; font-weight:600; }
   .track span.stop { background:var(--bad); color:#fff; font-weight:600; }
   .pre { white-space:pre-line; }
+  .alerts { border-left:4px solid var(--accent); }
+  .alert { display:flex; gap:10px; align-items:baseline; padding:5px 0; border-bottom:1px solid rgba(124,45,18,0.08); }
+  .alert:last-child { border-bottom:0; } .alert .when { color:var(--muted); font-size:0.82rem; min-width:80px; }
   .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; }
   .tile { background:#fff; border:1px solid var(--hair); border-radius:12px; padding:12px 14px; box-shadow:0 1px 2px rgba(124,45,18,0.05); }
   .tile b { display:block; font-family:var(--head); font-size:1.6rem; line-height:1.2; }
@@ -350,6 +353,25 @@ window.fillDemo = () => { const f = $("#intake"), v = {title: "Digital visitor s
   work_area: "IT", type: "new_project", impact: "high", urgency: "medium", linked_goal: "Company: safe, reliable operations at every site"};
   Object.entries(v).forEach(([k, x]) => f.elements[k].value = x); };
 
+// ALERTS: board approvals and met milestones, for everyone already on the record (requester, owner, approving boards).
+// Worked out from the record on each load; nothing new is stored. Production: Power Automate posts the same events to Teams or Outlook.
+function alertsPanel() {
+  const since = new Date(Date.now() - 14 * 864e5).toISOString().slice(0, 10), items = [];
+  CHANGES.forEach(c => {
+    const people = [c.requester, c.owner, ...c.approvals.map(a => a.approver)];
+    if (ME.view !== "overview" && !people.includes(ME.name)) return;
+    c.approvals.forEach(a => { if (a.date >= since && a.approver !== ME.name)
+      items.push({date: a.date, c, text: `${a.decision === "approved" ? "Approved" : label(a.decision)} by the ${label(a.board)}${a.notes ? `: ${esc(a.notes)}` : ""}`,
+                  kind: a.decision === "approved" ? "green" : "red"}); });
+    c.milestones.forEach(m => { if (m.done_on && m.done_on >= since && c.owner !== ME.name)
+      items.push({date: m.done_on, c, text: `Milestone met: ${esc(m.name)}`, kind: "green"}); });
+  });
+  if (!items.length) return "";
+  items.sort((a, b) => b.date.localeCompare(a.date));
+  return `<div class="card alerts"><h3 style="margin-top:0">Alerts · milestones on requests you are part of</h3>
+    ${items.slice(0, 6).map(x => `<div class="alert"><span class="when">${x.date}</span><span class="pill ${x.kind}">${x.c.id}</span><span>${esc(x.c.title)}: ${x.text}</span></div>`).join("")}</div>`;
+}
+
 // DEMO FLOW: switch to whoever acts next, follow one request, reset
 window.switchTo = (name, id) => { FOLLOW = id; localStorage.setItem("cm-follow", id); SCROLL = id; $("#persona").value = name; choose(name); };
 window.unfollow = () => { FOLLOW = null; localStorage.removeItem("cm-follow"); refresh(); };
@@ -363,7 +385,7 @@ async function refresh() {
   const f = CHANGES.find(c => c.id === FOLLOW);
   const pin = f ? `<div class="card pinned"><div class="muted" style="display:flex;justify-content:space-between">Following this request
     <button class="ghost" onclick="unfollow()">Stop following</button></div>${head(f, true)}${assessBlock(f)}</div>` : "";
-  $("#view").innerHTML = pin + render(); if (bind) bind();
+  $("#view").innerHTML = alertsPanel() + pin + render(); if (bind) bind();
   if (SCROLL) { const a = document.querySelectorAll(`#card-${SCROLL}`); (a[1] || a[0])?.scrollIntoView({behavior: "smooth", block: "start"}); SCROLL = null; }
 }
 function choose(name) {

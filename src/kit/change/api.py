@@ -280,7 +280,7 @@ def make_blueprint(get_store, get_audit, get_ctx=None) -> Blueprint:
         if not body.get("evidence"):
             raise ValueError("Readiness evidence is required")
         m = cr.milestones[n]
-        m.status, m.stakeholders_notified = "done", True
+        m.status, m.stakeholders_notified, m.done_on = "done", True, date.today()
         m.readiness_evidence.append(body["evidence"])
         nxt = next((x for x in cr.milestones if x.status != "done"), None)
         notice = config()["milestone_notice"].format(

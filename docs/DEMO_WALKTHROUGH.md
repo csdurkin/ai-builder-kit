@@ -12,6 +12,7 @@ Before starting: click **Reset demo** in the header.
 | 3 | 3 · Decision Board approver | **Approve** | Notes: Proceed to scoping. | Approve was blocked before step 2. Return and reject need a reason |
 | 4 | 4 · Project Board approver | **Approve** | Notes: Budget agreed; tablets from existing IT stock. | Decisions build up on the record |
 | 5 | 5 · Quarterly Tech Board approver | **Approve** | Notes: Schedule for Q1. | Request moves to change management |
+| 5a | 1 · Requester | Look at the **Alerts** panel at the top | None | Each board approval is a milestone; everyone on the record (requester, owner, earlier boards) sees it. Production: Power Automate to Teams or Outlook |
 | 6 | 2 · IT owner | **Propose milestones and tasks** | None | The AI tailors the template: six milestones (goal posts, each with "done when") and suggested tasks, each given to the best-placed area (IT, HR, Site). Dates come **by rule**, not from the model. Next step points to the Site team |
 | 7 | 6 · Site team member (press **Switch**) | On the task board, set "Agree sign-in fields with the HSE lead" to **Done**. Then on "Print the fallback visitor list" choose **Hand to… IT** | None | Work passed between areas; it now sits on IT's board |
 | 8 | 6 · IT team member | Set "Agree the retention period with the data protection lead" to **Done**. Optionally rename a milestone or open **+ Add milestone** | Optional milestone: Data protection impact assessment signed (any date this month) | Teams own the plan: AI proposals are marked until a person edits them |

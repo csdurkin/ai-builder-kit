@@ -78,6 +78,7 @@ class Milestone(BaseModel):
     done_when: str | None = None                 # the goal post: how we know it is reached
     ai_drafted: bool = False                     # wording proposed by the AI, not yet edited by the team
     status: Progress = "not_started"
+    done_on: date | None = None
     readiness_evidence: list[str] = []
     stakeholders_notified: bool = False
     tasks: list[Task] = []
