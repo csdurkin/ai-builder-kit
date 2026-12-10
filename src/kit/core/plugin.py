@@ -8,7 +8,6 @@
 #   run(inp, ctx) -> Output           the task
 #   mock_reply(system, user) -> str   what the offline mock model says for this plugin
 #   RANK (optional)                   problem number; orders the tabs
-#   on_decision(row, decision, ctx) (optional)  called when a person approves or rejects this plugin's queue item
 #   VIEW (optional)                   which UI components the shell composes, e.g. {"input": "chat", "output": ["answer", "citations"]}
 #   cases beside it: <NAME>.cases.yaml
 #
@@ -23,7 +22,6 @@
 #   rows: list[dict]     a table to show
 #   chart: dict          {"type": "bar"|"line", "x": [...], "y": [...], "title": str}
 #   code: str            generated code, shown so the reader can check it
-#   review_id: str       set when the item went to the human review queue
 #Authorship: drafted by Claude; reviewed by Connor.
 
 from __future__ import annotations
@@ -99,12 +97,6 @@ class Context:
         self.calls.append({"model": r.model, "input_tokens": r.input_tokens, "output_tokens": r.output_tokens,
                            "latency_s": r.latency_s, "cost_usd": self._cost(r), "judge": True})
         return score
-
-    def queue(self, item: dict, reason: str) -> str:
-        """Send an item to the human review queue; returns its id."""
-        rid = self.store.add("queue", {**item, "plugin": self.plugin, "status": "pending", "reason": reason})
-        self.audit.append("ai", "sent_to_review", self.plugin, rid, {"reason": reason})
-        return rid
 
     def usage(self, since: int = 0) -> dict:
         """Totals for calls[since:], for the response meta and the eval runner."""

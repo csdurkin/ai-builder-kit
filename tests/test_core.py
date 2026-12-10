@@ -52,9 +52,9 @@ def test_retrieve_returns_cited_pdf_page():
 
 def test_store_and_append_only_audit(tmp_path):
     store, log = Store(tmp_path / "s"), AuditLog(tmp_path / "audit.jsonl")
-    rid = store.add("queue", {"status": "pending"})
-    store.update("queue", rid, status="approved")
-    assert store.list("queue", status="approved")[0]["id"] == rid
+    rid = store.add("requests", {"status": "pending"})
+    store.update("requests", rid, status="approved")
+    assert store.list("requests", status="approved")[0]["id"] == rid
     log.append("ai", "a", "p", rid)
     log.append("reviewer", "approve", "p", rid)
     lines = (tmp_path / "audit.jsonl").read_text().splitlines()

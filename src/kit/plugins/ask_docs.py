@@ -3,13 +3,13 @@
 #   Says "The documents provided do not cover this question." when they do not. Refuses unsafe requests.
 #   Checks that the quote it gives really appears in the cited document; if not, flags it for a person.
 #Flow: retrieve (keyword, no key needed) -> model answers from the retrieved chunks only, as JSON -> keep only
-#   citations that were retrieved -> grounding check on the quote -> review queue if ungrounded.
+#   citations that were retrieved -> grounding check on the quote -> flag if ungrounded.
 #Authorship: drafted by Claude; reviewed by Connor.
 #
 # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
 #         src/llm_eval/agent.py: SYSTEM_PROMPT lines 28-33, RagAgent.answer() lines 121-125
 # CHANGES: prompt rewritten for company documents with page citations and a quote; reply is JSON validated by
-#          structured.generate(); citations limited to what retrieval sent; grounding check and review queue added.
+#          structured.generate(); citations limited to what retrieval sent; grounding check and flags added.
 
 from __future__ import annotations
 
@@ -64,7 +64,6 @@ class Output(BaseModel):
     quote: str | None = None
     grounded: bool | None = None          # True when the quote was found in a cited passage
     flags: list[str] = []
-    review_id: str | None = None
 
 
 class _ModelReply(BaseModel):              # what the model must return
@@ -101,9 +100,6 @@ def run(inp: Input, ctx) -> Output:
             out.flags.append("quote_not_found_in_source")
     if len(reply.citations) != len(citations):
         out.flags.append("unknown_source_dropped")
-    if out.flags:
-        out.review_id = ctx.queue({"summary": f"Q: {inp.question} | A: {out.answer}", "citations": citations},
-                                  reason=", ".join(out.flags))
     return out
 
 

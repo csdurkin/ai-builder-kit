@@ -4,7 +4,7 @@ INDEX.HTML: the UI shell. One static page, no build step, no network (system fon
 It asks the server which plugins exist (/api/plugins) and composes generic components for each one:
   inputs   chat box | form built from the plugin's Input schema (with file upload for "file" fields)
   outputs  answer with citations | fields with confidence and flags | table | chart | code | raw JSON
-  panels   review queue | eval score | audit log | retrieval breakdown
+  panels   eval score | audit log | retrieval breakdown
 To remodel for a new brief: change a plugin's VIEW, or add a renderer to RENDER below. Nothing else.
 SOURCE: PATTERN FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
         web/src/muiStyling/theme.js (colour tokens: accent blue #2563EB, rust #C2410C and #9A3412, cream #FFFBF5,
@@ -79,7 +79,6 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
   <section id="workspace"><div class="card">Loading plugins…</div></section>
   <aside>
     <div class="card" id="eval-card"><h3>Eval score</h3><div id="eval">Pick a plugin with test cases.</div></div>
-    <div class="card"><h3>Review queue</h3><div id="queue"></div></div>
     <div class="card"><h3>Audit log</h3><div id="audit"></div></div>
   </aside>
 </main>
@@ -113,7 +112,7 @@ const RENDER = {
   value: (o) => o.value !== undefined && o.value !== null && !o.answer ? `<p><b>${esc(fmt(o.value))}</b></p>` : "",
   label: (o) => o.label ? `<p>Label: <b>${esc(o.label)}</b>${o.route ? ` → ${esc(o.route)}` : ""}</p>` : "",
   code: (o) => o.code ? `<details open><summary>Generated code</summary><pre>${esc(o.code)}</pre></details>` : "",
-  flags: (o) => o.flags && o.flags.length ? `<p class="small">⚑ Flagged for a person: ${o.flags.map(esc).join(", ")}${o.review_id ? ` (queue item ${esc(o.review_id)})` : ""}</p>` : "",
+  flags: (o) => o.flags && o.flags.length ? `<p class="small">⚑ Flagged for a person: ${o.flags.map(esc).join(", ")}</p>` : "",
 };
 
 function tableHTML(rows) {
@@ -277,13 +276,6 @@ function evalHTML(r) {
 }
 
 async function refreshSide() {
-  const q = await api("/api/queue?status=pending");
-  $("#queue").innerHTML = q.length ? q.map(it => `<div class="q-item"><b>${esc(it.plugin)}</b> · ${esc(it.reason)}<div class="small">${esc(it.summary || it.title || JSON.stringify(it.fields || it).slice(0, 160))}</div>
-    <div class="row"><button class="ghost" data-q="${it.id}" data-d="approve">Approve</button><button class="ghost" data-q="${it.id}" data-d="reject">Reject</button></div></div>`).join("") : `<p class="small">Nothing waiting for a person.</p>`;
-  $("#queue").querySelectorAll("[data-q]").forEach(b => b.onclick = async () => {
-    const note = prompt(`Note for ${b.dataset.d}?`) ?? "";
-    await post(`/api/queue/${b.dataset.q}`, {decision: b.dataset.d, note, actor: "reviewer"}); refreshSide();
-  });
   const a = await api("/api/audit?limit=12");
   $("#audit").innerHTML = a.length ? `<table>${a.map(e => `<tr><td class="small">${esc(e.at.slice(11, 19))}</td><td>${esc(e.actor)}</td><td>${esc(e.action)}<div class="small">${esc(e.plugin)}${e.subject_id ? " · " + esc(e.subject_id) : ""}</div></td></tr>`).join("")}</table>` : `<p class="small">No activity yet.</p>`;
 }

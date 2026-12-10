@@ -1,9 +1,9 @@
 #TRIAGE.PY  (problem 6: "a shared inbox is swamped and requests sit unanswered")
 #Purpose: Read each message in a shared inbox, give it a category, route it to the team that owns that category, and
 #   escalate safety reports at once. Near-duplicate messages (chasers, resends) are grouped so one answer covers them.
-#   A message the model is unsure about goes to the review queue instead of a team.
+#   A message the model is unsure about is flagged for a person instead of going to a team.
 #Flow: one message, or a CSV of messages -> classify() per message (core) -> routing table -> safety rule (keywords,
-#   never left to the model) -> near-duplicate groups (core) -> review queue below the confidence threshold.
+#   never left to the model) -> near-duplicate groups (core) -> flag below the confidence threshold.
 #Preliminary: categories, routes and safety words below are invented placeholders. Replace with the real inbox's.
 #Authorship: drafted by Claude; reviewed by Connor.
 
@@ -35,7 +35,7 @@ SAMPLES = [
 # SOURCE: PATTERN FROM csdurkin/WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team project)
 #         routes/moderator_routes.js accept route lines 17-34; data/users.js getAllPendingReports() line 911,
 #         updateReportStatus() line 1056 (incoming reports wait in one list until the owner acts on each)
-# CHANGES: Python; the category decides the owning team; unsure items go to the shared review queue
+# CHANGES: Python; the category decides the owning team; unsure items are flagged
 CATEGORIES = {  # label: (meaning given to the model, route). Invented placeholders.
     "hse_incident": ("a fire, injury, spill, near miss or other safety event", "Site HSE lead"),
     "carrier_booking": ("deliveries, collections, bookings and weighbridge tickets", "Weighbridge and bookings"),
@@ -65,7 +65,6 @@ class Output(BaseModel):
     flags: list[str] = []
     rows: list[dict] = []
     chart: dict | None = None
-    review_id: str | None = None
 
 
 def triage_one(text: str, ctx) -> dict:
@@ -86,9 +85,7 @@ def run(inp: Input, ctx) -> Output:
         out = Output(answer=("ESCALATE NOW. " if r["escalate"] else "") + f"Route to {r['route']}. {r['reason'] or ''}".strip(),
                      label=r["category"], confidence={"category": r["confidence"]}, flags=flags,
                      fields={k: r[k] for k in ("category", "route", "urgency", "escalate")})
-        if flags:
-            out.review_id = ctx.queue({"summary": inp.message[:120], "fields": out.fields}, reason="category unsure")
-        ctx.audit.append("ai", "triaged", NAME, out.review_id, out.fields)
+        ctx.audit.append("ai", "triaged", NAME, None, out.fields)
         return out
 
     if not inp.file:
@@ -116,9 +113,7 @@ def run(inp: Input, ctx) -> Output:
                         f"{len(unsure)} for a person to check.",
                  fields={"messages": len(rows), "escalated": escalated, "duplicates": duplicates, "unsure": unsure},
                  flags=[f"{i}:category" for i in unsure], rows=rows, chart=chart)
-    if unsure:
-        out.review_id = ctx.queue({"summary": f"inbox {inp.file}", "unsure": unsure}, reason="categories unsure: " + ", ".join(unsure))
-    ctx.audit.append("ai", "triaged_batch", NAME, out.review_id, {"messages": len(rows), "escalated": escalated})
+    ctx.audit.append("ai", "triaged_batch", NAME, None, {"messages": len(rows), "escalated": escalated})
     return out
 
 

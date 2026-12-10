@@ -41,7 +41,7 @@ Kinds lists the section types in each file: reused (unchanged), adapted (changed
 | `src/kit/core/pricing.py` | reused | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `src/kit/core/providers.py` | adapted, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb |
 | `src/kit/core/retrieval.py` | adapted, reused, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b |
-| `src/kit/core/server.py` | adapted, pattern, reused, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b<br>PythonFundamentals_FlaskREST_WebForum@f14b8db<br>WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team) |
+| `src/kit/core/server.py` | adapted, pattern, reused, new | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb<br>AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b<br>PythonFundamentals_FlaskREST_WebForum@f14b8db |
 | `src/kit/core/static/index.html` | pattern | AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b |
 | `src/kit/core/stopwords.py` | reused | scikit-learn |
 | `src/kit/core/storage.py` | pattern, new | PythonFundamentals_FlaskREST_WebForum@f14b8db |

@@ -44,7 +44,6 @@ class Output(BaseModel):
     rows: list[dict] = []
     chart: dict | None = None
     flags: list[str] = []
-    review_id: str | None = None
 
 
 def run(inp: Input, ctx) -> Output:
@@ -68,12 +67,8 @@ def run(inp: Input, ctx) -> Output:
     summary = ctx.complete(SUMMARY_PROMPT, f"project | rag | next milestone | date\n{table}", max_tokens=200).text.strip()
     answer = f"{len(rows)} projects: {counts['red']} red, {counts['amber']} amber, {counts['green']} green. {summary}"
 
-    review_id = None
-    if flags:
-        review_id = ctx.queue({"summary": f"portfolio from {inp.files}", "flags": flags},
-                              reason="updates to confirm: " + ", ".join(flags))
-    ctx.audit.append("ai", "portfolio_built", NAME, review_id, {"files": len(rows), "red": red})
-    return Output(answer=answer, value=red, rows=rows, chart=chart, flags=flags, review_id=review_id)
+    ctx.audit.append("ai", "portfolio_built", NAME, None, {"files": len(rows), "red": red})
+    return Output(answer=answer, value=red, rows=rows, chart=chart, flags=flags)
 
 
 # MOCK MODEL: extraction prompts go to extract's rule-based mock; the summary is built from the table it is given

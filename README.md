@@ -22,9 +22,9 @@ To use a real model, copy `.env.example` to `.env`, set `KIT_PROVIDER` and one k
 | Plugin | Problem it answers | Output |
 |---|---|---|
 | `ask_docs` | Staff cannot find answers in policy and procedure documents | Answer, citations (`file p.N`), supporting quote, grounding check |
-| `extract` | Data is retyped from notes, invoices and reports | Typed fields with confidence, rule flags, review queue, CSV export |
+| `extract` | Data is retyped from notes, invoices and reports | Typed fields with confidence, rule flags, Excel export |
 | `table_qa` | Managers wait on analysts for answers from operational data | Value, the pandas code that produced it, table and chart |
-| `workflow` | A manual approval process runs on email and paper | Request fields, rule checks, RETURNED or routed to the approver, approval in the queue |
+| `workflow` | A manual approval process runs on email and paper | Request fields, rule checks, RETURNED or routed to the approver by amount |
 | `portfolio` | Leaders have no single view of project updates | RAG table, red projects first, chart, two-line summary |
 | `triage` | A shared inbox is swamped | Category, owning team, safety escalation, near-duplicates grouped |
 | `themes` | Free-text comments go unread | Theme counts after removing duplicates, with an example each, and a chart |
@@ -50,7 +50,7 @@ Failing cases are kept in the report, not removed. Every mock is rule-based and 
 ```
 src/kit/
   core/        written once, shared by every plugin
-    server.py      Flask app: one route per plugin, samples, evals, upload, review queue, audit, OpenAPI
+    server.py      Flask app: one route per plugin, samples, evals, upload, audit, OpenAPI
     static/        one static page, no build step; composes generic components from each plugin's VIEW
     config.py      settings from environment variables
     providers.py   mock, Azure OpenAI, OpenAI, Anthropic behind one interface
@@ -73,7 +73,7 @@ A plugin is a module with `NAME`, `TITLE`, `DESCRIPTION`, Pydantic `Input` and `
 |---|---|---|
 | `KIT_PROVIDER` | `mock`, `azure`, `openai`, `anthropic` | `mock` |
 | `KIT_CACHE_MODE` | `off`, `read_write`, `replay` | `off` (the mock is never cached) |
-| `KIT_REVIEW_THRESHOLD` | 0 to 1; fields below it go to the review queue | `0.7` |
+| `KIT_REVIEW_THRESHOLD` | 0 to 1; fields below it are flagged for a person | `0.7` |
 
 `replay` answers only from recorded replies, so a live demo can run without network once a real run has been recorded.
 
@@ -82,7 +82,7 @@ A plugin is a module with `NAME`, `TITLE`, `DESCRIPTION`, Pydantic `Input` and `
 | Risk | Guard |
 |---|---|
 | Invented answers | Answer only from retrieved text; fixed abstain phrase; quote checked against the source |
-| Bad extractions entering records | Schema validation, rule checks, confidence threshold, human review queue, audit log |
+| Bad extractions entering records | Schema validation, rule checks, confidence threshold, flags, audit log |
 | Data changed or code abused | One read-only pandas expression, blocked keywords, run on a copy, refusal phrase |
 | Safety report misrouted | Safety words escalate by rule, never left to the model |
 | Wrong approver | Approval limits are a table in code; the model only reads the form |

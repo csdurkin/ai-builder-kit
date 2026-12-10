@@ -33,9 +33,6 @@ def run(inp: Input, ctx) -> Output:
 
 def mock_reply(system: str, user: str) -> str:
     return '{"answer": "mock", "fields": {}, "flags": []}'          # offline reply so make demo runs
-
-def on_decision(row, decision, ctx):  # optional: react when a person approves or rejects your queue item
-    ...
 ```
 
 ## 2. What the context gives you
@@ -45,13 +42,12 @@ def on_decision(row, decision, ctx):  # optional: react when a person approves o
 | `ctx.complete(system, user, max_tokens)` | One model call; cost and latency recorded |
 | `ctx.judge(question, answer)` | Judge-model relevance score, or `None` if the reply cannot be read |
 | `ctx.corpus` | Every chunk under `data/docs` (cached) |
-| `ctx.queue(item, reason)` | Add to the review queue; returns `review_id` |
 | `ctx.settings` | Provider, models, thresholds, folders |
 | `ctx.audit` | Append-only log |
 
 Core helpers: `loaders.load_file`, `load_table`, `read_csv_rows`; `retrieval.retrieve`, `cite`, `format_context`; `grounding.is_grounded`; `structured.generate`, `flag_fields`; `classify.classify`, `group_near_duplicates`, `keyword_label` (for mocks).
 
-Closest existing plugin to copy: one answer from documents, `ask_docs`; fields from a document, `extract`; numbers from a table, `table_qa`; a form with approval, `workflow`; many files into one table, `portfolio`; sort or route items, `triage`; count themes in free text, `themes`.
+Closest existing plugin to copy: one answer from documents, `ask_docs`; fields from a document, `extract`; numbers from a table, `table_qa`; a form routed to an approver, `workflow`; many files into one table, `portfolio`; sort or route items, `triage`; count themes in free text, `themes`.
 
 ## 3. Output fields the page and scorers understand
 
@@ -66,7 +62,6 @@ Closest existing plugin to copy: one answer from documents, `ask_docs`; fields f
 | `rows` | Table | |
 | `chart` `{type, x, y, title}` | Inline SVG chart | `chart` |
 | `code` | Code block | |
-| `review_id` | Link to queue | |
 
 The full output is always available under "Raw JSON".
 

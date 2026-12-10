@@ -1,6 +1,6 @@
 #SERVER.PY
 #Purpose: One Flask server for every plugin. It finds the plugins, gives each a POST route and a tab on the page,
-#   and serves the shared services: retrieval breakdown, uploads, review queue, audit log, evals and an OpenAPI spec
+#   and serves the shared services: retrieval breakdown, uploads, audit log, evals and an OpenAPI spec
 #   (so Copilot Studio or Power Automate could call any plugin as a custom connector).
 #Endpoints:
 #   GET  /                         the page (static/index.html)
@@ -11,8 +11,6 @@
 #   GET  /api/results              latest eval results per plugin
 #   POST /api/retrieve             {"question": "..."} -> chunks scored, which were sent, kept and dropped words (no model call)
 #   POST /api/upload               multipart file -> saved to data/uploads, path returned; documents searchable at once
-#   GET  /api/queue                review queue (?status=pending)
-#   POST /api/queue/<id>           {"decision": "approve"|"reject", "note": "...", "actor": "..."}
 #   GET  /api/audit                audit log (?subject_id=...&limit=...)
 #   GET  /openapi.json             OpenAPI 3.1, generated from the plugins' Pydantic models
 #Run: make serve   (or: python -m kit.core.cli serve --port 5001)
@@ -22,7 +20,7 @@
 #         api/app.py (feat/results-viewer branch), which was itself adapted from
 #         csdurkin/PythonFundamentals_FlaskREST_WebForum@f14b8db app.py
 # CHANGES: an app factory, create_app(), instead of module-level globals; routes registered per discovered plugin
-#          instead of fixed /api/ask; adds plugins, eval, results, upload, queue, audit and OpenAPI routes.
+#          instead of fixed /api/ask; adds plugins, eval, results, upload, audit and OpenAPI routes.
 #          Reused sections are tagged one by one below.
 
 from __future__ import annotations
@@ -229,40 +227,6 @@ def create_app(settings: Settings | None = None) -> Flask:
         make_context(settings, next(iter(plugins.values()))).audit.append(
             "user", "upload", "core", name, {"path": str(rel)})
         return jsonify({"path": str(rel), "name": name})
-
-    # REVIEW QUEUE
-    # SOURCE: PATTERN FROM csdurkin/WebProgramming_NodeExpressMongo_ApartmentHunter@b043614 (team project)
-    #         routes/moderator_routes.js accept route lines 17-34; data/users.js getAllPendingReports() line 911,
-    #         updateReportStatus() line 1056 (a moderator lists pending reports and accepts or rejects each)
-    # CHANGES: Python and Flask; any plugin can queue an item via ctx.queue(); every decision is written to the audit log
-    @app.get("/api/queue")
-    def queue():
-        ctx = make_context(settings, next(iter(plugins.values())))
-        status = request.args.get("status")
-        rows = ctx.store.list("queue", **({"status": status} if status else {}))
-        return jsonify(sorted(rows, key=lambda r: r.get("created_at", ""), reverse=True))
-
-    @app.post("/api/queue/<rid>")
-    def decide(rid):
-        data, refusal = read_json()
-        if refusal:
-            return refusal
-        decision = data.get("decision")
-        if decision not in {"approve", "reject"}:
-            return jsonify({"err": "decision must be approve or reject"}), 400
-        ctx = make_context(settings, next(iter(plugins.values())))
-        try:
-            row = ctx.store.update("queue", rid, status=f"{decision}d", note=data.get("note", ""),
-                                   decided_by=data.get("actor", "reviewer"))
-        except KeyError:
-            return jsonify({"err": f"No queue item {rid!r}"}), 404
-        ctx.audit.append(data.get("actor", "reviewer"), decision, row.get("plugin", "core"), rid,
-                         {"note": data.get("note", "")})
-        # KIT: a plugin may react to a decision (workflow moves its request to APPROVED or REJECTED)
-        owner = plugins.get(row.get("plugin"))
-        if owner is not None and hasattr(owner, "on_decision"):
-            owner.on_decision(row, decision, make_context(settings, owner))
-        return jsonify(row)
 
     # AUDIT
     @app.get("/api/audit")

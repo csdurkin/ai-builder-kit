@@ -1,10 +1,10 @@
 #WORKFLOW.PY  (problem 4: "a manual process runs on email, paper and spreadsheets")
 #Purpose: Digitise one approval process end to end, using a purchase request as the example. A request arrives as a
 #   form or as pasted text (an email, a scanned form, a note); the kit reads it into fixed fields, checks it against
-#   the rules, and either returns it to the requester with reasons or routes it to the right approver. The approver
-#   decides in the review queue; the request's status and every step are kept in the audit log.
+#   the rules, and either returns it to the requester with reasons or routes it to the right approver. The request
+#   and every step are kept in the store and the audit log.
 #Flow: text -> model fills Request fields (or the form fills them) -> normalise -> rule checks -> RETURNED with reasons,
-#   or PENDING with the approver set by amount -> review queue -> on_decision() sets APPROVED or REJECTED.
+#   or PENDING with the approver set by amount -> stored and audited.
 #Preliminary: the limits and checks below are invented placeholders. Replace them with the real process on the day.
 #Authorship: drafted by Claude; reviewed by Connor.
 
@@ -83,7 +83,6 @@ class Output(BaseModel):
     label: str                              # the status
     fields: dict = {}
     flags: list[str] = []
-    review_id: str | None = None
 
 
 SYSTEM_PROMPT = (
@@ -133,22 +132,8 @@ def run(inp: Input, ctx) -> Output:
     record = {**req, "status": status, "approver": approver}
     rid = ctx.store.add("requests", record)
     record["request_id"] = rid
-    review_id = None
-    if status == "PENDING":
-        review_id = ctx.queue({"summary": f"{req['item']} for {req['site']}, £{req['amount_gbp']:,.2f}",
-                               "request_id": rid, "fields": record}, reason=f"approval needed: {approver}")
     ctx.audit.append("ai", status.lower(), NAME, rid, {"flags": flags, "approver": approver})
-    return Output(answer=answer, label=status, fields=record, flags=flags, review_id=review_id)
-
-
-# ON DECISION: called by the server when a person approves or rejects this plugin's queue item
-# SOURCE: NEW (kit)
-def on_decision(row: dict, decision: str, ctx) -> None:
-    rid = row.get("request_id")
-    if rid:
-        status = "APPROVED" if decision == "approve" else "REJECTED"
-        ctx.store.update("requests", rid, status=status)
-        ctx.audit.append(row.get("decided_by", "reviewer"), status.lower(), NAME, rid, {"queue_id": row.get("id")})
+    return Output(answer=answer, label=status, fields=record, flags=flags)
 
 
 # MOCK MODEL: reads the three sample forms with regular expressions

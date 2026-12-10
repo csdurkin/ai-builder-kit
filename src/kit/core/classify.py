@@ -2,7 +2,7 @@
 #Purpose: Put a piece of text into one of a fixed set of labels, with a confidence, and group near-duplicate texts.
 #   Shared by every plugin that sorts things: inbox triage (route a message), comment themes (code a comment),
 #   workflow (category of a request). A label outside the set becomes the fallback label with confidence 0, so a
-#   person sees it in the review queue instead of a made-up category reaching a team.
+#   person sees a flag instead of a made-up category reaching a team.
 #Primary Components: classify, keyword_label (offline mocks), signature, group_near_duplicates
 #Authorship: drafted by Claude; reviewed by Connor.
 

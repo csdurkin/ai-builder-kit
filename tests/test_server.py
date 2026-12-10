@@ -1,4 +1,4 @@
-# The Flask server: every plugin gets a route, samples run, queue decisions are logged, OpenAPI is generated.
+# The Flask server: every plugin gets a route, samples run, runs are audited, OpenAPI is generated.
 # AUTHORSHIP: drafted by Claude; reviewed by Connor.
 import io
 
@@ -31,13 +31,10 @@ def test_bad_input_is_400_and_unknown_plugin_404(client):
     assert client.post("/api/nothing", json={}).status_code == 404
 
 
-def test_queue_decision_is_audited(client):
-    r = client.post("/api/extract", json={"file": "data/extract/inv_002.txt", "schema": "invoice"})
-    rid = r.json["output"]["review_id"]
-    assert rid and any(q["id"] == rid for q in client.get("/api/queue?status=pending").json)
-    assert client.post(f"/api/queue/{rid}", json={"decision": "approve", "note": "checked with supplier"}).json["status"] == "approved"
-    assert any(e["action"] == "approve" and e["subject_id"] == rid for e in client.get("/api/audit").json)
-
+def test_runs_are_audited(client):
+    client.post("/api/extract", json={"file": "data/extract/inv_002.txt", "schema": "invoice"})
+    assert any(e["action"] == "extracted" for e in client.get("/api/audit").json)
+    assert client.get("/api/queue").status_code >= 400          # the review queue was removed
 
 def test_upload_makes_document_searchable(client):
     data = {"file": (io.BytesIO(b"# Car park\n\nVisitors park in bay 7 beside the gatehouse."), "car_park.md")}
@@ -62,11 +59,9 @@ def test_eval_route_writes_results(client):
     assert "table_qa" in client.get("/api/results").json
 
 
-def test_workflow_approval_updates_the_request(client, settings):
+def test_workflow_routes_and_stores_the_request(client, settings):
     from kit.core.storage import Store
     out = client.post("/api/workflow", json={"file": "data/workflow/form_001.txt"}).json["output"]
     assert out["label"] == "PENDING" and out["fields"]["approver"] == "Site manager"
-    client.post(f"/api/queue/{out['review_id']}", json={"decision": "approve", "actor": "site.manager"})
     request = Store(settings.state_dir / "store").get("requests", out["fields"]["request_id"])
-    assert request["status"] == "APPROVED"
-    assert any(e["action"] == "approved" and e["subject_id"] == request["id"] for e in client.get("/api/audit").json)
+    assert request["status"] == "PENDING"

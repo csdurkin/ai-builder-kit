@@ -1,10 +1,10 @@
 #EXTRACT.PY  (problem 2: "someone re-types data from documents into spreadsheets"; problem 5: "one view of project updates")
 #Purpose: Read an untidy document (waste transfer note, invoice, incident email, project status update) and fill a
-#   fixed set of fields. Every field gets a confidence; rule checks run on the result; anything doubtful is flagged and
-#   sent to the review queue. A glob such as data/extract/status_*.txt processes several files into one table, and
+#   fixed set of fields. Every field gets a confidence; rule checks run on the result; anything doubtful is flagged for a
+#   person to check. A glob such as data/extract/status_*.txt processes several files into one table, and
 #   export=true writes that table to Excel.
 #Flow: read file (any loader format) -> model returns {"fields", "confidence"} as JSON -> normalise (dates, EWC code,
-#   site names) -> validate against the schema's Pydantic model -> rule checks -> flags -> review queue -> optional Excel.
+#   site names) -> validate against the schema's Pydantic model -> rule checks -> flags -> optional Excel.
 #Authorship: drafted by Claude; reviewed by Connor.
 
 from __future__ import annotations
@@ -109,7 +109,6 @@ class Output(BaseModel):
     flags: list[str] = []
     rows: list[dict] = []                   # several documents (one row each, with a "flags" column)
     answer: str | None = None               # short summary line, e.g. where the Excel file went
-    review_id: str | None = None
 
 
 class _ModelReply(BaseModel):
@@ -225,10 +224,7 @@ def run(inp: Input, ctx) -> Output:
         path.parent.mkdir(parents=True, exist_ok=True)
         pd.DataFrame(rows).to_excel(path, index=False)
         out.answer = (out.answer + " " if out.answer else "") + f"Excel written to {path.relative_to(ROOT) if path.is_relative_to(ROOT) else path}."
-    if out.flags:
-        out.review_id = ctx.queue({"summary": f"{inp.schema_name} from {inp.file or 'pasted text'}",
-                                   "fields": out.fields or {}, "flags": out.flags}, reason="fields to confirm: " + ", ".join(out.flags))
-    ctx.audit.append("ai", "extracted", NAME, out.review_id, {"schema": inp.schema_name, "docs": len(results), "flags": out.flags})
+    ctx.audit.append("ai", "extracted", NAME, None, {"schema": inp.schema_name, "docs": len(results), "flags": out.flags})
     return out
 
 
