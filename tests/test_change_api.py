@@ -76,7 +76,7 @@ def test_returned_request_can_be_resubmitted(client):
 
 def test_reset_reloads_seed(client):
     call(client, "POST", "/api/cm/changes/CR-003/decision", "Project Board approver", {"decision": "approved"})
-    assert call(client, "POST", "/api/cm/reset", "Requester")[1]["count"] == 12
+    assert call(client, "POST", "/api/cm/reset", "Requester")[1]["count"] == 13
 
 
 DEMO = {"title": "Digital visitor sign-in for the site gatehouse",
@@ -120,3 +120,11 @@ def test_ai_proposes_milestones_with_tasks_and_team_edits(client):
                  {"name": "Data protection impact assessment signed", "due": "2026-12-30"})
     assert len(cr["milestones"]) == 7
     assert call(client, "PATCH", f"/api/cm/changes/{i}/milestones/0", "HR team member", {"name": "x"})[0] == 403
+
+
+def test_ai_drafts_closeout_then_owner_closes(client):
+    s, cr = call(client, "POST", "/api/cm/changes/CR-013/closeout/draft", "IT owner")
+    assert s == 200 and "1 milestone(s) finished late: Change implemented" in cr["closeout_review"]
+    assert "closeout_review" in cr["ai_drafted"]
+    s, cr = call(client, "POST", "/api/cm/changes/CR-013/close", "IT owner", {"closeout_review": cr["closeout_review"]})
+    assert cr["stage"] == "closed" and "closeout_review" not in cr["ai_drafted"]

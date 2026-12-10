@@ -101,6 +101,7 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
   tr.open td { background:var(--accent-tint); }
   td.detail { background:rgba(255,251,245,0.9) !important; padding:14px 18px; }
   .pinned { border:2px solid var(--accent); }
+  @media print { header, .hero, .alerts, button { display:none !important; } body { background:#fff; } .card { box-shadow:none; border:1px solid #ddd; break-inside:avoid; } }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior:smooth; } }
 </style>
 </head>
@@ -234,8 +235,10 @@ function ownerView() {
   ${plan.map(c => `<div class="card">${head(c)}<p>Approved by every board. The AI proposes milestones and tasks from the ${label(c.type)} template; dates are set by rule. The team can then edit them.</p>
     <div class="actions"><button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/milestones',{},x=>x.id+' moved to delivery: '+x.milestones.length+' milestones proposed, with tasks for the team.')">Propose milestones and tasks</button></div></div>`).join("")}
   ${delivery.map(c => `<div class="card">${head(c)}${milestonesHtml(c, true)}
-    ${c.milestones.every(m => m.status === "done") ? `<h3>Closeout review</h3><textarea id="co-${c.id}" placeholder="Outcomes, lessons learned"></textarea>
-      <div class="actions"><button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/close',{closeout_review:$('#co-${c.id}').value},x=>x.id+' closed.')">Close request</button></div>` : ""}
+    ${c.milestones.every(m => m.status === "done") ? `<h3>Closeout review ${c.ai_drafted.includes("closeout_review") ? `<span class="pill draft">AI draft</span>` : ""}</h3>
+      <textarea id="co-${c.id}" placeholder="Outcomes, delivery, lessons" style="min-height:110px">${esc(c.closeout_review || "")}</textarea>
+      <div class="actions"><button class="ghost" onclick="act('POST','/api/cm/changes/${c.id}/closeout/draft',{},x=>'Closeout review drafted from the record. Edit it, then close.')">Draft closeout review with AI</button>
+      <button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/close',{closeout_review:$('#co-${c.id}').value},x=>x.id+' closed.')">Confirm and close request</button></div>` : ""}
     <div id="notice-${c.id}"></div></div>`).join("")}
   ${waiting.length ? `<div class="card"><h2>Waiting at a board</h2>${waiting.map(c => `<div>${c.id} · ${esc(c.title)} · ${label(c.stage)}</div>`).join("")}</div>` : ""}
   ${closed.length ? `<div class="card"><h2>Closed</h2>${closed.map(c => `<div>${c.id} · ${esc(c.title)} · closed ${c.closed_at}<div class="muted">${esc(c.closeout_review || "")}</div></div>`).join("")}</div>` : ""}`;
@@ -317,6 +320,35 @@ window.toggleRow = async id => {
     $(`#hist-${id}`).innerHTML = h.map(e => `<div>${e.at.replace("T", " ").slice(0, 16)} · ${esc(e.actor)} · ${label(e.action)}</div>`).join("") || "No recorded actions (seeded request)."; }
 };
 
+// MONTHLY REVIEW (view 8): this calendar month, calculated from the register; no model. Print or save as PDF.
+function monthlyView() {
+  const now = new Date(), ym = now.toISOString().slice(0, 7);
+  const month = now.toLocaleDateString("en-GB", {month: "long", year: "numeric"});
+  const inMonth = d => d && String(d).slice(0, 7) === ym;
+  const open = CHANGES.filter(c => c.stage !== "closed" && c.status !== "rejected");
+  const decisions = CHANGES.flatMap(c => c.approvals.filter(a => inMonth(a.date)).map(a => ({...a, c})));
+  const overdue = open.flatMap(c => c.overdue.map(o => ({...o, c}))).sort((a, b) => b.days_late - a.days_late);
+  const closed = CHANGES.filter(c => inMonth(c.closed_at)), raised = CHANGES.filter(c => inMonth(c.created_at));
+  const met = CHANGES.flatMap(c => c.milestones.filter(m => inMonth(m.done_on)).map(m => ({m, c})));
+  const rag = k => open.filter(c => c.rag === k).length;
+  const table = (head, rows) => rows.length ? `<table><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr>${rows.join("")}</table>` : `<p class="muted">None this month.</p>`;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+    <div><h2>Technology change: monthly review, ${month}</h2><p class="desc">Calculated from the change register on ${today}. No AI summary: every figure links to a record.</p></div>
+    <button class="ghost" onclick="window.print()">Print or save as PDF</button></div>
+    <div class="tiles" style="margin-top:8px">${[["Open", open.length], ["Raised", raised.length], ["Decisions", decisions.length], ["Milestones met", met.length],
+      ["Closed", closed.length], ["Red", rag("red")], ["Amber", rag("amber")], ["Green", rag("green")], ["Overdue items", overdue.length]]
+      .map(([k, v]) => `<div class="tile"><b>${v}</b><span>${k}</span></div>`).join("")}</div></div>
+  <div class="card"><h2>1. Status</h2>${table(["Request", "Area", "Stage", "RAG", "Owner", "Waiting on"], open.map(c =>
+    `<tr><td>${c.id} · ${esc(c.title)}</td><td>${c.work_area}</td><td>${SHORT[c.stage]}${c.status !== "active" ? ` (${c.status})` : ""}</td><td>${ragPill(c.rag) || "-"}</td><td>${esc(c.owner)}</td><td>${c.next ? esc(c.next.who) : "-"}</td></tr>`))}</div>
+  <div class="card"><h2>2. Decisions</h2>${table(["Date", "Request", "Board", "Decision", "Notes"], decisions.sort((a, b) => a.date.localeCompare(b.date)).map(d =>
+    `<tr><td>${d.date}</td><td>${d.c.id} · ${esc(d.c.title)}</td><td>${label(d.board)}</td><td>${d.decision}</td><td>${esc(d.notes || "")}</td></tr>`))}</div>
+  <div class="card"><h2>3. Overdue actions</h2>${table(["Request", "Item", "Owner", "Due", "Days late"], overdue.map(o =>
+    `<tr><td>${o.c.id}</td><td>${label(o.kind)}: ${esc(o.name)}</td><td>${esc(o.owner)}</td><td>${o.due}</td><td><b style="color:var(--bad)">${o.days_late}</b></td></tr>`))}</div>
+  <div class="card"><h2>4. Milestones met</h2>${table(["Date", "Request", "Milestone", "Evidence"], met.map(({m, c}) =>
+    `<tr><td>${m.done_on}</td><td>${c.id} · ${esc(c.title)}</td><td>${esc(m.name)}</td><td>${esc(m.readiness_evidence.join("; "))}</td></tr>`))}</div>
+  <div class="card"><h2>5. Closed, with closeout reviews</h2>${closed.length ? closed.map(c => `<div style="margin-bottom:10px"><b>${c.id} · ${esc(c.title)}</b> (closed ${c.closed_at})<p class="pre muted" style="margin:4px 0">${esc(c.closeout_review || "")}</p></div>`).join("") : `<p class="muted">None this month.</p>`}</div>`;
+}
+
 // TEAM
 function teamView() {
   const area = ME.work_area, tasks = [];
@@ -378,7 +410,7 @@ window.unfollow = () => { FOLLOW = null; localStorage.removeItem("cm-follow"); r
 window.resetDemo = async () => { await api("POST", "/api/cm/reset"); FOLLOW = null; localStorage.removeItem("cm-follow"); flash("Demo reset: 12 seeded requests reloaded."); refresh(); };
 
 // SHELL
-const VIEWS = {requester: [requesterView, bindRequester], approver: [approverView], owner: [ownerView], team: [teamView], overview: [overviewView]};
+const VIEWS = {requester: [requesterView, bindRequester], approver: [approverView], owner: [ownerView], team: [teamView], overview: [overviewView], monthly: [monthlyView]};
 async function refresh() {
   CHANGES = await (await fetch("/api/cm/changes")).json();
   const [render, bind] = VIEWS[ME.view];
@@ -397,7 +429,8 @@ function choose(name) {
     approver: ["Board approver", label(ME.board || ""), "Requests awaiting this board's decision, with the confirmed assessment and risks."],
     owner: ["Change owner", "My change requests", "Assess, confirm, plan milestones and report progress."],
     team: ["Delivery team", `${ME.work_area || ""} task board`, "Break milestones into tasks, move them on, hand work to other areas."],
-    overview: ["Leadership and PMO", "Change portfolio", "Every request: where it sits, its health, what is overdue and what was decided."]}[ME.view];
+    overview: ["Leadership and PMO", "Change portfolio", "Every request: where it sits, its health, what is overdue and what was decided."],
+    monthly: ["Monthly review", "Technology change report", "Status, decisions and overdue actions for the month, from the register."]}[ME.view];
   [$("#hero-kicker").textContent, $("#hero-title").textContent, $("#hero-sub").textContent] = HERO;
   flash(""); refresh();
 }

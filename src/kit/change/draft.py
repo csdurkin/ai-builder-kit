@@ -124,6 +124,34 @@ def propose_milestones(cr: ChangeRequest, ctx, start: date) -> bool:
     return True
 
 
+# CLOSEOUT: the AI drafts the review from facts taken from the record; it may only use those facts
+class Closeout(BaseModel):
+    outcome: str
+    delivery: str
+    lessons: str
+
+
+def record_facts(cr: ChangeRequest) -> list[str]:
+    facts = [f"Goal supported: {cr.linked_goal or 'not set'}"]
+    for m in cr.milestones:
+        late = (m.done_on - m.due).days if m.done_on else None
+        when = "not recorded" if late is None else ("on time" if late <= 0 else f"{late} days late")
+        facts.append(f"Milestone '{m.name}' due {m.due}, met {m.done_on or 'date not recorded'} ({when}); "
+                     f"evidence: {'; '.join(m.readiness_evidence) or 'none'}")
+    for r in cr.risks:
+        facts.append(f"Risk logged: {r.risk} (likelihood {r.likelihood}, impact {r.impact}); mitigation: {r.mitigation}")
+    facts.append(f"Board decisions: {len(cr.approvals)}")
+    return facts
+
+
+def draft_closeout(cr: ChangeRequest, ctx) -> str:
+    system = ("Draft a short closeout review for a completed technology change. Use only the facts given. "
+              "Three fields: outcome (what was delivered against the goal), delivery (timeliness, from the milestone "
+              "dates), lessons (one or two, from late milestones or logged risks). Plain sentences.")
+    reply, _ = generate(ctx, system, f"{request_text(cr)}\nFacts:\n" + "\n".join(f"- {f}" for f in record_facts(cr)), Closeout)
+    return f"Outcome: {reply.outcome}\nDelivery: {reply.delivery}\nLessons: {reply.lessons}"
+
+
 # MOCK MODEL: scripted reply for the walk-through; a plain draft otherwise
 # SOURCE: NEW (kit)
 SCRIPTED = {
@@ -158,7 +186,23 @@ SCRIPTED_PLAN = [
 ]
 
 
+def _mock_closeout(user: str) -> str:
+    facts = [ln[2:] for ln in user.split("Facts:\n", 1)[1].splitlines() if ln.startswith("- ")]
+    ms = [f for f in facts if f.startswith("Milestone")]
+    late = [f.split("'")[1] for f in ms if "days late" in f]
+    risks = [f.split(": ", 1)[1].split(" (")[0] for f in facts if f.startswith("Risk logged")]
+    goal = facts[0].split(": ", 1)[1]
+    return json.dumps({
+        "outcome": f"All {len(ms)} milestones were met, supporting the goal: {goal}.",
+        "delivery": (f"{len(late)} milestone(s) finished late: {', '.join(late)}." if late else "Every milestone was met on time."),
+        "lessons": (f"Plan more time for '{late[0]}'. " if late else "Keep the same milestone plan for similar work. ")
+                   + (f"Keep the mitigation for '{risks[0]}' in future plans." if risks else ""),
+    })
+
+
 def mock_reply(system: str, user: str) -> str:
+    if "Facts:\n" in user:
+        return _mock_closeout(user)
     walk = "visitor" in user.lower() and "gatehouse" in user.lower()
     if "Template slots:" in user:
         area = user.split("Work area: ", 1)[-1].split("\n", 1)[0]

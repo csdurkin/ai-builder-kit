@@ -40,7 +40,7 @@ def test_seed_covers_every_stage_area_and_type():
 def test_seed_rag_and_exceptions():
     crs = {c.id: c for c in build(TODAY)}
     rags = {i: rag(c, TODAY) for i, c in crs.items() if rag(c, TODAY)}
-    assert rags == {"CR-004": "red", "CR-005": "amber", "CR-006": "red", "CR-010": "green"}
+    assert rags == {"CR-004": "red", "CR-005": "amber", "CR-006": "red", "CR-010": "green", "CR-013": "green"}
     assert len(overdue(crs["CR-004"], TODAY)) == 2
     assert crs["CR-007"].status == "returned" and crs["CR-008"].status == "rejected"
 
@@ -54,5 +54,5 @@ def test_backlog_routing():
 def test_seed_writes_store(tmp_path):
     from kit.core.storage import Store
     store = Store(tmp_path)
-    assert len(seed(store, TODAY)) == 12
-    assert len(seed(store, TODAY)) == 12 and len(store.list("changes")) == 12   # re-seed replaces
+    assert len(seed(store, TODAY)) == 13
+    assert len(seed(store, TODAY)) == 13 and len(store.list("changes")) == 13   # re-seed replaces

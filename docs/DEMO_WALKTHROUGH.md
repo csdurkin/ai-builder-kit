@@ -1,6 +1,6 @@
 # Demo walk-through: one request from idea to first milestone
 
-Example: **Digital visitor sign-in for the site gatehouse** (synthetic). The AI steps are 1 (assessment and risks) and 6 (milestones and tasks). Offline, the AI step uses a fixed reply behind
+Example: **Digital visitor sign-in for the site gatehouse** (synthetic). The AI steps are 1 (assessment and risks), 6 (milestones and tasks) and 11 (closeout review). Offline, the AI step uses a fixed reply behind
 the same model interface the live call uses (`src/kit/change/draft.py`); with an Azure OpenAI key the same code calls the model.
 
 Before starting: click **Reset demo** in the header.
@@ -18,6 +18,8 @@ Before starting: click **Reset demo** in the header.
 | 8 | 6 · IT team member | Set "Agree the retention period with the data protection lead" to **Done**. Optionally rename a milestone or open **+ Add milestone** | Optional milestone: Data protection impact assessment signed (any date this month) | Teams own the plan: AI proposals are marked until a person edits them |
 | 9 | 2 · IT owner | On the first milestone, enter evidence, click **Mark done and notify** | Evidence: Sign-in fields and retention period approved by the HSE and data protection leads | Stakeholder notice built from a fixed template (Power Automate to Teams or Outlook in production) |
 | 10 | 7 · Leadership overview | Click the new request's row | None | Every request: tiles, pipeline, RAG, overdue, decisions; the row opens the full record and its audit history |
+| 11 | 2 · IT owner | On **CR-013** (Teams calling, all milestones met), click **Draft closeout review with AI**, read it, then **Confirm and close request** | None | AI drafts from facts on the record only (milestone dates, evidence, logged risks): it spots the late milestone and turns the logged risk into a lesson. The owner confirms |
+| 12 | 8 · Monthly review | Scroll; optionally **Print or save as PDF** | None | Status, decisions, overdue actions, milestones met and closures for the month, all calculated from the register; no AI summary. Production: scheduled Power BI report |
 
 ## Talking points
 

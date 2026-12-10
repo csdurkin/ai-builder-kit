@@ -324,6 +324,17 @@ def make_blueprint(get_store, get_audit, get_ctx=None) -> Blueprint:
         Task.model_validate(t.model_dump())
         return jsonify(save(cr, user["name"], "task_updated", detail))
 
+    @bp.post("/api/cm/changes/<cid>/closeout/draft")
+    def closeout_draft(cid):
+        user = require("owner")
+        cr = load(cid)
+        if any(m.status != "done" for m in cr.milestones) or not cr.milestones:
+            raise ValueError("Every milestone must be done before the closeout review")
+        from kit.change import draft as drafter
+        cr.closeout_review = drafter.draft_closeout(cr, get_ctx(drafter))
+        cr.ai_drafted = sorted(set(cr.ai_drafted) | {"closeout_review"})
+        return jsonify(save(cr, "ai", "closeout_drafted", {"requested_by": user["name"]}))
+
     @bp.post("/api/cm/changes/<cid>/close")
     def close(cid):
         user = require("owner")
@@ -334,6 +345,7 @@ def make_blueprint(get_store, get_audit, get_ctx=None) -> Blueprint:
         if not body.get("closeout_review"):
             raise ValueError("Write the closeout review")
         cr.closeout_review, cr.stage, cr.closed_at = body["closeout_review"], "closed", date.today()
+        cr.ai_drafted = [f for f in cr.ai_drafted if f != "closeout_review"]       # the owner has confirmed it
         return jsonify(save(cr, user["name"], "closed"))
 
     return bp

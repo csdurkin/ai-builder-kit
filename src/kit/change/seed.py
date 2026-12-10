@@ -1,5 +1,5 @@
 #SEED.PY
-#Purpose: Load 12 synthetic change requests into the store so every view has data: at least one per stage, all four
+#Purpose: Load 13 synthetic change requests into the store so every view has data: at least one per stage, all four
 #   work areas, every request type, green, amber and red delivery, plus returned, rejected and closed requests.
 #   Dates are relative to the day it runs, so overdue and RAG stay meaningful.
 #Run: make seed   (writes results/state/store/changes.json; replaces any earlier seed)
@@ -173,6 +173,25 @@ def build(today: date | None = None) -> list[ChangeRequest]:
                               stakeholders_notified=True)],
         closed_at=d(-30), closeout_review="All remote users enrolled. Two support calls per day in week one, then none.",
         created_at=d(-125))
+
+    # 13. All milestones met, ready for the owner to close (demo of the AI-drafted closeout)
+    add(id="CR-013", title="Replace site office desk phones with Teams calling",
+        description="Desk phones at two site offices are out of support. Move staff to Teams calling with headsets.",
+        requester="Requester", work_area="IT", type="change", impact="medium", urgency="medium",
+        linked_goal="Company: modern, secure IT estate", stage="in_delivery", confirmed_by="IT owner",
+        impact_assessment="Affects about 30 office staff at two sites. Removes unsupported hardware.",
+        risks=[Risk(risk="Calls drop on weak site Wi-Fi", category="technical", likelihood="medium", impact="medium",
+                    mitigation="Survey Wi-Fi before go-live and add access points")],
+        approvals=[ok("decision_board", "Decision Board approver", -80), ok("project_board", "Project Board approver", -70),
+                   ok("quarterly_tech_board", "Quarterly Tech Board approver", -60)],
+        milestones=[
+            Milestone(name="Change plan approved", owner="IT owner", due=d(-50), done_on=d(-50), status="done",
+                      readiness_evidence=["Plan approved by IT lead"], stakeholders_notified=True),
+            Milestone(name="Change implemented", owner="IT owner", due=d(-20), done_on=d(-13), status="done",
+                      readiness_evidence=["Both offices on Teams calling; old phones collected"], stakeholders_notified=True),
+            Milestone(name="Post-implementation check", owner="IT owner", due=d(-5), done_on=d(-6), status="done",
+                      readiness_evidence=["Call quality survey: 27 of 30 staff satisfied"], stakeholders_notified=True)],
+        created_at=d(-85))
     return out
 
 
