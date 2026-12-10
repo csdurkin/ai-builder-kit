@@ -148,7 +148,7 @@ const track = c => { const i = CFG.stages.indexOf(c.stage);
   return `<div class="track">${CFG.stages.map((s, j) => `<span class="${j < i ? "past" : j === i ? (c.status === "rejected" || c.status === "returned" ? "stop" : "now") : ""}">${SHORT[s]}</span>`).join("")}</div>`; };
 const nextBox = (c, pinned) => !c.next ? (pinned ? `<div class="next"><b>${c.stage === "closed" ? "Closed." : "Rejected. No further action."}</b></div>` : "")
   : c.next.who === ME.name ? (pinned ? `<div class="next mine"><b>Your turn:</b> ${esc(c.next.action)}</div>` : "")
-  : `<div class="next">Next step: <b>${esc(c.next.who)}</b> · ${esc(c.next.action)} <button class="primary" onclick="switchTo('${esc(c.next.who)}','${c.id}')">Switch to ${esc(c.next.who)}</button></div>`;
+  : `<div class="next">Next step: <b>${esc(c.next.who)}</b> · ${esc(c.next.action)}${FOLLOW && FOLLOW !== c.id ? "" : ` <button class="primary" onclick="switchTo('${esc(c.next.who)}','${c.id}')">Switch to ${esc(c.next.who)}</button>`}</div>`;
 const head = (c, pinned) => `<a id="card-${c.id}"></a>${pinned ? track(c) : ""}<h2>${esc(c.id)} · ${esc(c.title)}</h2>
   <div class="muted">${statusPill(c)}${ragPill(c.rag)}${["owner", "team"].includes(ME.view) ? "" : `<span class="pill">${esc(c.work_area)}</span>`}<span class="pill">${label(c.type)}</span>
   ${c.priority ? `<span class="pill">Priority: ${c.priority}</span>` : ""}${ME.view === "approver" ? ` Requester: ${esc(c.requester)} · Owner: ${esc(c.owner || "not set")}` : ""}</div>${nextBox(c, pinned)}`;

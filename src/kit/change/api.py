@@ -76,7 +76,7 @@ def next_step(cr: ChangeRequest, ready: bool) -> dict | None:
                  "quarterly_tech_board": "QuarterlyTechBoard"}[cr.stage]
         return {"who": persona_for(f"CM-Approvers-{board}"), "action": "Approve, return or reject"}
     if not cr.milestones:
-        return {"who": cr.owner, "action": "Create milestones from the template"}
+        return {"who": cr.owner, "action": "Approved. Ask AI to propose milestones and tasks, then review and edit them"}
     m = next((m for m in cr.milestones if m.status != "done"), None)
     if m is None:
         return {"who": cr.owner, "action": "Write the closeout review and close"}
