@@ -17,7 +17,7 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from kit.core.config import ROOT
-from kit.core.loaders import read_text
+from kit.core.loaders import read_text, sample_text
 from kit.core.structured import flag_fields, generate
 
 NAME = "extract"
@@ -26,9 +26,9 @@ TITLE = "Extract fields"
 DESCRIPTION = "Turns waste notes, invoices, incident emails and project updates into checked fields, flagging anything a person should confirm."
 VIEW = {"input": "form", "output": ["fields", "flags", "rows", "answer"]}
 
-SAMPLES = [
-    {"file": "data/extract/wtn_002.txt", "schema": "waste_transfer_note"},
-    {"file": "data/extract/inv_002.txt", "schema": "invoice"},
+SAMPLES = [  # the page fills the text box with the document itself; the last example shows a whole folder
+    {"text": sample_text(ROOT / "data/extract/wtn_002.txt"), "schema": "waste_transfer_note"},
+    {"text": sample_text(ROOT / "data/extract/inv_002.txt"), "schema": "invoice"},
     {"file": "data/extract/status_*.txt", "schema": "project_status", "export": True},
 ]
 

@@ -75,6 +75,16 @@ def load_file(path: str | Path) -> list[Chunk]:
     raise ValueError(f"Unsupported file type {ext!r}; supported: {sorted(SUPPORTED)}")
 
 
+# SAMPLE TEXT: a sample file's text without its synthetic banner line, for the page's Example buttons
+# SOURCE: NEW (kit)
+def sample_text(path: str | Path) -> str:
+    text = read_text(path) if Path(path).suffix.lower() not in TEXT_TYPES else Path(path).read_text(encoding="utf-8")
+    lines = text.splitlines()
+    if lines and lines[0].startswith("[SYNTHETIC SAMPLE"):
+        lines = lines[1:]
+    return "\n".join(lines).strip()
+
+
 # LOAD DIR
 # SOURCE: ADAPTED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@0f20eeb
 #         src/llm_eval/agent.py, load_chunks(), lines 77-92 (sorted walk of a folder)

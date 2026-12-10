@@ -23,7 +23,7 @@ def test_every_sample_runs(client):
         for sample in p["samples"]:
             r = client.post(f"/api/{p['name']}", json=sample)
             assert r.status_code == 200, (p["name"], r.json)
-            assert "output" in r.json and r.json["meta"]["usage"]["calls"] >= 1
+            assert "output" in r.json                   # a filled-in form may need no model call
 
 
 def test_bad_input_is_400_and_unknown_plugin_404(client):

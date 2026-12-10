@@ -16,7 +16,7 @@ from typing import Literal
 from pydantic import BaseModel, Field
 
 from kit.core.config import ROOT
-from kit.core.loaders import read_text
+from kit.core.loaders import read_text, sample_text
 from kit.core.structured import generate
 from kit.plugins.extract import SITES, _iso, _site
 
@@ -26,10 +26,13 @@ TITLE = "Digitise a process"
 DESCRIPTION = "Reads a purchase request from a form, email or scanned note, checks it and routes it to the right approver."
 VIEW = {"input": "form", "output": ["answer", "label", "fields", "flags"]}
 
-SAMPLES = [
-    {"file": "data/workflow/form_001.txt"},
-    {"file": "data/workflow/form_002.txt"},
-    {"file": "data/workflow/form_003.txt"},
+SAMPLES = [  # 1 and 3: the form filled in; 2: a casual email pasted in for the model to read
+    {"requester": "Priya Shah", "site": "Medway", "item": "Replacement ID fan bearing set, part no. FB-2290",
+     "amount_gbp": 4850, "quote_ref": "Q-7781",
+     "reason": "Bearing temperature trending up on ID fan 2; failure would force an unplanned outage."},
+    {"text": sample_text(ROOT / "data/workflow/form_002.txt")},
+    {"requester": "M. Okafor", "site": "Calder Grange", "item": "Thermal imaging camera for boiler inspections",
+     "amount_gbp": 18400},
 ]
 
 CATEGORIES = ("parts", "ppe", "equipment", "services", "other")
