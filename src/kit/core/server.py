@@ -105,7 +105,11 @@ def create_app(settings: Settings | None = None) -> Flask:
     # PAGE
     # SOURCE: NEW (kit)
     @app.get("/")
-    def page():
+    def page():                                                 # the hackathon app is the front door
+        return send_from_directory(STATIC, "change.html")
+
+    @app.get("/kit")
+    def kit_page():                                             # the original plugin playground
         return send_from_directory(STATIC, "index.html")
 
     @app.get("/static/<path:name>")
