@@ -77,3 +77,26 @@ def test_returned_request_can_be_resubmitted(client):
 def test_reset_reloads_seed(client):
     call(client, "POST", "/api/cm/changes/CR-003/decision", "Project Board approver", {"decision": "approved"})
     assert call(client, "POST", "/api/cm/reset", "Requester")[1]["count"] == 12
+
+
+DEMO = {"title": "Digital visitor sign-in for the site gatehouse",
+        "description": "Visitors and contractors sign a paper book at the gatehouse. The book is hard to search during an "
+                       "evacuation and holds personal data with no retention rule. Replace it with tablet sign-in "
+                       "linked to each visitor's induction record.",
+        "work_area": "IT", "type": "new_project", "impact": "high", "urgency": "medium",
+        "linked_goal": "Company: safe, reliable operations at every site"}
+
+
+def test_submit_drafts_grounded_assessment(client):
+    s, cr = call(client, "POST", "/api/cm/changes", "Requester", DEMO)
+    assert s == 201 and cr["ai_drafted"] == ["impact_assessment", "risks"] and len(cr["risks"]) == 2
+    assert cr["impact_assessment"].startswith("Who is affected:") and len(cr["references"]) == 3
+    assert cr["next"]["who"] == "IT owner" and not cr["ready_for_board"]
+
+
+def test_ungrounded_quote_is_dropped(client, monkeypatch):
+    from kit.change import draft
+    bad = dict(draft.SCRIPTED, risks=[dict(draft.SCRIPTED["risks"][0], quote="the tablets are made of cheese")])
+    monkeypatch.setattr(draft, "SCRIPTED", bad)
+    s, cr = call(client, "POST", "/api/cm/changes", "Requester", DEMO)
+    assert cr["risks"] == []

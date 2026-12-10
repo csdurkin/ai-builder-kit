@@ -245,7 +245,8 @@ def create_app(settings: Settings | None = None) -> Flask:
     # SOURCE: NEW (kit)
     from kit.change.api import make_blueprint
     _ctx = lambda: make_context(settings, next(iter(plugins.values()), CORE))      # noqa: E731
-    app.register_blueprint(make_blueprint(lambda: _ctx().store, lambda: _ctx().audit))
+    app.register_blueprint(make_blueprint(lambda: _ctx().store, lambda: _ctx().audit,
+                                          lambda plugin: make_context(settings, plugin)))
 
     # OPENAPI
     # SOURCE: NEW (kit). Built from the plugins' Pydantic models, so the spec never drifts from the code.

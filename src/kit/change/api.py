@@ -86,7 +86,7 @@ def next_step(cr: ChangeRequest, ready: bool) -> dict | None:
     return {"who": cr.owner, "action": f'Mark "{m.name}" done with evidence'}
 
 
-def make_blueprint(get_store, get_audit) -> Blueprint:
+def make_blueprint(get_store, get_audit, get_ctx=None) -> Blueprint:
     bp = Blueprint("change", __name__)
 
     def load(cid: str) -> ChangeRequest:
@@ -164,8 +164,12 @@ def make_blueprint(get_store, get_audit) -> Blueprint:
             raise ValueError("linked_goal must come from the goals list")
         cr = ChangeRequest(id=f"CR-{n:03d}", requester=user["name"], created_at=date.today(), **fields)
         apply_intake_rules(cr)
-        return jsonify(save(cr, user["name"], "submitted", {"stage": cr.stage, "owner": cr.owner,
-                                                             "priority": cr.priority})), 201
+        save(cr, user["name"], "submitted", {"stage": cr.stage, "owner": cr.owner, "priority": cr.priority})
+        if get_ctx:                                             # the model drafts the assessment and risks at once
+            from kit.change import draft as drafter
+            dropped = drafter.draft(cr, get_ctx(drafter))
+            save(cr, "ai", "drafted_assessment", {"risks": len(cr.risks), "dropped_ungrounded": dropped})
+        return jsonify(view_of(cr)), 201
 
     @bp.post("/api/cm/changes/<cid>/assess")
     def assess(cid):

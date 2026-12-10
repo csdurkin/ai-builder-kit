@@ -86,6 +86,7 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
   .track span { font-size:0.75rem; font-weight:500; padding:3px 11px; border-radius:999px; background:rgba(124,45,18,0.06); color:var(--muted); }
   .track span.past { background:#DCFCE7; color:var(--ok); } .track span.now { background:var(--accent); color:#fff; font-weight:600; }
   .track span.stop { background:var(--bad); color:#fff; font-weight:600; }
+  .pre { white-space:pre-line; }
   .pinned { border:2px solid var(--accent); }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior:smooth; } }
 </style>
@@ -155,10 +156,11 @@ function requesterView() {
       <div><label>Urgency</label><select name="urgency" required><option value="">Choose</option>${opts(["low","medium","high"])}</select></div>
     </div>
     <label>Goal it supports (optional)</label><select name="linked_goal"><option value="">Not sure</option>${CFG.goals.map(g => `<option>${esc(g)}</option>`).join("")}</select>
-    <div class="actions"><button class="primary" type="submit">Submit request</button></div>
+    <div class="actions"><button class="primary" type="submit">Submit request</button>
+      <button class="ghost" type="button" onclick="fillDemo()">Fill walk-through example</button></div>
   </form></div>
-  <div class="card"><h2>My requests</h2>${mine.length ? `<table><tr><th>ID</th><th>Title</th><th>Stage</th><th>Status</th><th>Owner</th></tr>
-  ${mine.map(c => `<tr><td>${c.id}</td><td>${esc(c.title)}</td><td>${label(c.stage)}</td><td>${label(c.status)}</td><td>${esc(c.owner)}</td></tr>`).join("")}</table>`
+  <div class="card"><h2>My requests</h2>${mine.length ? `<table><tr><th>ID</th><th>Title</th><th>Stage</th><th>Status</th><th>Owner</th><th>Assessment</th></tr>
+  ${mine.map(c => `<tr><td>${c.id}</td><td>${esc(c.title)}</td><td>${label(c.stage)}</td><td>${label(c.status)}</td><td>${esc(c.owner)}</td><td>${c.ai_drafted.length ? "AI draft, awaiting owner" : c.confirmed_by ? "Confirmed" : "Not started"}</td></tr>`).join("")}</table>`
   : `<p class="muted">None yet.</p>`}</div>`;
 }
 function bindRequester() {
@@ -166,7 +168,7 @@ function bindRequester() {
     e.preventDefault();
     const f = e.target; if (!f.reportValidity()) return;
     const body = Object.fromEntries(new FormData(f)); if (!body.linked_goal) body.linked_goal = null;
-    const c = await act("POST", "/api/cm/changes", body, c => `${c.id} submitted. Owner: ${esc(c.owner)} · priority: ${c.priority} · next: ${label(c.stage)}.`);
+    const c = await act("POST", "/api/cm/changes", body, c => `${c.id} submitted. Owner: ${esc(c.owner)} · priority: ${c.priority}. AI has drafted the impact assessment and ${c.risks.length} risk(s) for the owner to confirm.`);
     if (c) { FOLLOW = c.id; localStorage.setItem("cm-follow", FOLLOW); await refresh(); }
   };
 }
@@ -180,7 +182,7 @@ function approverView() {
   ${queue.map(c => `<div class="card">${head(c)}
     <h3>Description</h3><p>${esc(c.description)}</p>
     <h3>Impact assessment ${c.ai_drafted.includes("impact_assessment") ? `<span class="pill draft">AI draft, unconfirmed</span>` : ""}</h3>
-    <p>${esc(c.impact_assessment) || `<span class="muted">Not yet written.</span>`}</p>
+    <p class="pre">${esc(c.impact_assessment) || `<span class="muted">Not yet written.</span>`}</p>
     <h3>Risks</h3>${risksTable(c)}
     ${c.related_items.length ? `<h3>Related backlog items</h3>${c.related_items.map(i => `<div>${i} · ${esc(title(i))}</div>`).join("")}` : ""}
     ${c.linked_goal ? `<h3>Supports</h3><div>${esc(c.linked_goal)}</div>` : ""}
@@ -271,6 +273,17 @@ window.moveTask = (id, milestone, task, change) => act("PATCH", `/api/cm/changes
 window.addTask = id => act("POST", `/api/cm/changes/${id}/tasks`, {milestone: $(`#tm-${id}`).value, title: $(`#tt-${id}`).value,
   assignee: $(`#ta-${id}`).value || null, due: $(`#td-${id}`).value || null}, () => "Task added.");
 
+const draftPill = (c, f) => c.ai_drafted.includes(f) ? `<span class="pill draft">AI draft, awaiting owner</span>`
+  : c.confirmed_by ? `<span class="pill green">Confirmed by ${esc(c.confirmed_by)}</span>` : "";
+const assessBlock = c => !c.impact_assessment ? "" : `<h3>Impact assessment ${draftPill(c, "impact_assessment")}</h3>
+  <p class="pre">${esc(c.impact_assessment)}</p><h3>Risk record ${draftPill(c, "risks")}</h3>${risksTable(c)}
+  ${c.references.map(r => `<div class="ref">Source quote: “${esc(r.quote)}”</div>`).join("")}`;
+
+window.fillDemo = () => { const f = $("#intake"), v = {title: "Digital visitor sign-in for the site gatehouse",
+  description: "Visitors and contractors sign a paper book at the gatehouse. The book is hard to search during an evacuation and holds personal data with no retention rule. Replace it with tablet sign-in linked to each visitor's induction record.",
+  work_area: "IT", type: "new_project", impact: "high", urgency: "medium", linked_goal: "Company: safe, reliable operations at every site"};
+  Object.entries(v).forEach(([k, x]) => f.elements[k].value = x); };
+
 // DEMO FLOW: switch to whoever acts next, follow one request, reset
 window.switchTo = (name, id) => { FOLLOW = id; localStorage.setItem("cm-follow", id); SCROLL = id; $("#persona").value = name; choose(name); };
 window.unfollow = () => { FOLLOW = null; localStorage.removeItem("cm-follow"); refresh(); };
@@ -283,7 +296,7 @@ async function refresh() {
   const [render, bind] = VIEWS[ME.view];
   const f = CHANGES.find(c => c.id === FOLLOW);
   const pin = f ? `<div class="card pinned"><div class="muted" style="display:flex;justify-content:space-between">Following this request
-    <button class="ghost" onclick="unfollow()">Stop following</button></div>${head(f, true)}</div>` : "";
+    <button class="ghost" onclick="unfollow()">Stop following</button></div>${head(f, true)}${assessBlock(f)}</div>` : "";
   $("#view").innerHTML = pin + render(); if (bind) bind();
   if (SCROLL) { const a = document.querySelectorAll(`#card-${SCROLL}`); (a[1] || a[0])?.scrollIntoView({behavior: "smooth", block: "start"}); SCROLL = null; }
 }
