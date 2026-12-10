@@ -77,17 +77,17 @@ groups:
   CM-Team-Site:                     {view: team, work_area: Site}
 
 # Demo personas, named by role. One group each, to keep the demo clear.
-personas:
-  - {name: Requester,  group: CM-Requesters}
-  - {name: Decision Board approver,    group: CM-Approvers-DecisionBoard}
-  - {name: Project Board approver,   group: CM-Approvers-ProjectBoard}
-  - {name: Quarterly Tech Board approver,  group: CM-Approvers-QuarterlyTechBoard}
-  - {name: IT owner,   group: CM-Owners}
-  - {name: HR owner,    group: CM-Owners}
-  - {name: Site owner,  group: CM-Owners}
-  - {name: IT team member,   group: CM-Team-IT}
-  - {name: HR team member,       group: CM-Team-HR}
-  - {name: Site team member,     group: CM-Team-Site}
+personas:                          # in the order a request meets them
+  - {name: Requester,                      group: CM-Requesters,                   step: 1}
+  - {name: IT owner,                       group: CM-Owners,                       step: 2}
+  - {name: HR owner,                       group: CM-Owners,                       step: 2}
+  - {name: Site owner,                     group: CM-Owners,                       step: 2}
+  - {name: Decision Board approver,        group: CM-Approvers-DecisionBoard,      step: 3}
+  - {name: Project Board approver,         group: CM-Approvers-ProjectBoard,       step: 4}
+  - {name: Quarterly Tech Board approver,  group: CM-Approvers-QuarterlyTechBoard, step: 5}
+  - {name: IT team member,                 group: CM-Team-IT,                      step: 6}
+  - {name: HR team member,                 group: CM-Team-HR,                      step: 6}
+  - {name: Site team member,               group: CM-Team-Site,                    step: 6}
 
 # Stakeholder notice, sent when a milestone is marked done. Fixed template: no model involved.
 milestone_notice: >-

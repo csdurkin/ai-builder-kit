@@ -278,7 +278,7 @@ function choose(name) {
 }
 (async () => {
   CFG = await (await fetch("/api/cm/config")).json();
-  $("#persona").innerHTML = CFG.personas.map(p => `<option>${esc(p.name)}</option>`).join("");
+  $("#persona").innerHTML = CFG.personas.map(p => `<option value="${esc(p.name)}">${p.step} · ${esc(p.name)}</option>`).join("");
   $("#persona").value = localStorage.getItem("cm-persona") || CFG.personas[0].name;
   $("#persona").onchange = e => choose(e.target.value);
   choose($("#persona").value);
