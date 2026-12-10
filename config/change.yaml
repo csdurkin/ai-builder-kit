@@ -75,6 +75,7 @@ groups:
   CM-Team-IT:                       {view: team, work_area: IT}
   CM-Team-HR:                       {view: team, work_area: HR}
   CM-Team-Site:                     {view: team, work_area: Site}
+  CM-Leadership:                    {view: overview}
 
 # Demo personas, named by role. One group each, to keep the demo clear.
 personas:                          # in the order a request meets them
@@ -88,6 +89,7 @@ personas:                          # in the order a request meets them
   - {name: IT team member,                 group: CM-Team-IT,                      step: 6}
   - {name: HR team member,                 group: CM-Team-HR,                      step: 6}
   - {name: Site team member,               group: CM-Team-Site,                    step: 6}
+  - {name: Leadership overview,            group: CM-Leadership,                   step: 7}
 
 # Stakeholder notice, sent when a milestone is marked done. Fixed template: no model involved.
 milestone_notice: >-

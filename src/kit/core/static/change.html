@@ -87,6 +87,16 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
   .track span.past { background:#DCFCE7; color:var(--ok); } .track span.now { background:var(--accent); color:#fff; font-weight:600; }
   .track span.stop { background:var(--bad); color:#fff; font-weight:600; }
   .pre { white-space:pre-line; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:12px; }
+  .tile { background:#fff; border:1px solid var(--hair); border-radius:12px; padding:12px 14px; box-shadow:0 1px 2px rgba(124,45,18,0.05); }
+  .tile b { display:block; font-family:var(--head); font-size:1.6rem; line-height:1.2; }
+  .tile span { font-size:0.72rem; letter-spacing:0.06em; text-transform:uppercase; color:var(--muted); font-weight:600; }
+  .pipe { display:grid; grid-template-columns:repeat(7, 1fr); gap:6px; }
+  .pipe div { background:#fff; border:1px solid var(--hair); border-radius:10px; padding:8px; text-align:center; font-size:0.8rem; color:var(--muted); }
+  .pipe div b { display:block; font-family:var(--head); font-size:1.3rem; color:var(--text); }
+  tr.click { cursor:pointer; } tr.click:hover td { background:var(--accent-tint); }
+  tr.open td { background:var(--accent-tint); }
+  td.detail { background:rgba(255,251,245,0.9) !important; padding:14px 18px; }
   .pinned { border:2px solid var(--accent); }
   @media (prefers-reduced-motion: no-preference) { html { scroll-behavior:smooth; } }
 </style>
@@ -248,6 +258,49 @@ window.done = async (id, i) => {
   if (out) $(`#notice-${id}`).innerHTML = `<div class="notice"><b>Notice sent to stakeholders</b> (locally shown here; Power Automate to Teams or Outlook in production)<br>${esc(out.notice)}</div>`;
 };
 
+// OVERVIEW (view 7): every request, read-only; click a row for detail and history
+let OPEN = null, AREA = "";
+function overviewView() {
+  const all = CHANGES.filter(c => !AREA || c.work_area === AREA);
+  const open = all.filter(c => c.stage !== "closed" && c.status !== "rejected");
+  const n = f => all.filter(f).length;
+  const overdue = open.flatMap(c => c.overdue.map(o => ({...o, c})));
+  const since = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10);
+  const decisions = all.flatMap(c => c.approvals.filter(a => a.date >= since).map(a => ({...a, c}))).sort((a, b) => b.date.localeCompare(a.date));
+  const tiles = [["Open", open.length], ["Red", n(c => c.rag === "red"), "red"], ["Amber", n(c => c.rag === "amber"), "amber"],
+    ["Green", n(c => c.rag === "green"), "green"], ["Overdue items", overdue.length, overdue.length ? "red" : ""],
+    ["Awaiting a board", n(c => CFG.boards.includes(c.stage) && c.status === "active" && c.ready_for_board)], ["Closed", n(c => c.stage === "closed")]];
+  const colour = {red: "var(--bad)", amber: "var(--warn)", green: "var(--ok)"};
+  const row = c => `<tr class="click ${OPEN === c.id ? "open" : ""}" onclick="toggleRow('${c.id}')"><td><b>${c.id}</b></td><td>${esc(c.title)}</td><td>${c.work_area}</td>
+    <td>${SHORT[c.stage]}${c.status !== "active" ? ` <span class="pill red">${label(c.status)}</span>` : ""}</td><td>${ragPill(c.rag) || "-"}</td>
+    <td>${esc(c.owner)}</td><td>${c.next ? esc(c.next.who) : "-"}</td><td>${c.overdue.length || ""}</td></tr>
+    ${OPEN === c.id ? `<tr><td class="detail" colspan="8">${detail(c)}</td></tr>` : ""}`;
+  return `<div class="card"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap"><h2>Portfolio at a glance</h2>
+    <select style="width:auto" onchange="AREA=this.value;refresh()"><option value="">All work areas</option>${opts(CFG.work_areas, AREA)}</select></div>
+    <div class="tiles" style="margin-top:12px">${tiles.map(([k, v, c]) => `<div class="tile"><b style="color:${colour[c] || "var(--text)"}">${v}</b><span>${k}</span></div>`).join("")}</div>
+    <h3>Pipeline</h3><div class="pipe">${CFG.stages.map(st => `<div><b>${n(c => c.stage === st && c.status !== "rejected")}</b>${SHORT[st]}</div>`).join("")}</div></div>
+  <div class="card"><h2>All requests</h2><p class="desc">Click a request for its detail, pipeline position and history.</p>
+    <table><tr><th>ID</th><th>Title</th><th>Area</th><th>Stage</th><th>RAG</th><th>Owner</th><th>Waiting on</th><th>Overdue</th></tr>${all.map(row).join("")}</table></div>
+  <div class="card"><h2>Overdue actions</h2>${overdue.length ? `<table><tr><th>Request</th><th>Item</th><th>Owner</th><th>Due</th><th>Days late</th></tr>
+    ${overdue.sort((a, b) => b.days_late - a.days_late).map(o => `<tr><td>${o.c.id}</td><td>${label(o.kind)}: ${esc(o.name)}</td><td>${esc(o.owner)}</td><td>${o.due}</td><td><b style="color:var(--bad)">${o.days_late}</b></td></tr>`).join("")}</table>` : `<p class="muted">None.</p>`}</div>
+  <div class="card"><h2>Decisions in the last 30 days</h2>${decisions.length ? `<table><tr><th>Date</th><th>Request</th><th>Board</th><th>Decision</th><th>Notes</th></tr>
+    ${decisions.map(d => `<tr><td>${d.date}</td><td>${d.c.id} · ${esc(d.c.title)}</td><td>${label(d.board)}</td><td>${d.decision}</td><td>${esc(d.notes || "")}</td></tr>`).join("")}</table>` : `<p class="muted">None.</p>`}</div>`;
+}
+function detail(c) {
+  return `${track(c)}<div class="muted"><span class="pill">${label(c.type)}</span>${c.priority ? `<span class="pill">Priority: ${c.priority}</span>` : ""}
+    Requester: ${esc(c.requester)} · Owner: ${esc(c.owner)}${c.linked_goal ? ` · Supports: ${esc(c.linked_goal)}` : ""}</div>${nextBox(c, true)}
+    <h3>Description</h3><p>${esc(c.description)}</p>${assessBlock(c)}
+    ${c.approvals.length ? `<h3>Decisions</h3>${c.approvals.map(a => `<div>${label(a.board)}: <b>${a.decision}</b> by ${esc(a.approver)} on ${a.date}${a.notes ? ` · ${esc(a.notes)}` : ""}</div>`).join("")}` : ""}
+    ${c.milestones.length ? milestonesHtml(c, false) : ""}
+    ${c.closeout_review ? `<h3>Closeout review</h3><p>${esc(c.closeout_review)}</p>` : ""}
+    <h3>History</h3><div id="hist-${c.id}" class="muted">Loading…</div>`;
+}
+window.toggleRow = async id => {
+  OPEN = OPEN === id ? null : id; await refresh();
+  if (OPEN) { const h = await (await fetch(`/api/audit?subject_id=${id}&limit=50`)).json();
+    $(`#hist-${id}`).innerHTML = h.map(e => `<div>${e.at.replace("T", " ").slice(0, 16)} · ${esc(e.actor)} · ${label(e.action)}</div>`).join("") || "No recorded actions (seeded request)."; }
+};
+
 // TEAM
 function teamView() {
   const area = ME.work_area, tasks = [];
@@ -290,7 +343,7 @@ window.unfollow = () => { FOLLOW = null; localStorage.removeItem("cm-follow"); r
 window.resetDemo = async () => { await api("POST", "/api/cm/reset"); FOLLOW = null; localStorage.removeItem("cm-follow"); flash("Demo reset: 12 seeded requests reloaded."); refresh(); };
 
 // SHELL
-const VIEWS = {requester: [requesterView, bindRequester], approver: [approverView], owner: [ownerView], team: [teamView]};
+const VIEWS = {requester: [requesterView, bindRequester], approver: [approverView], owner: [ownerView], team: [teamView], overview: [overviewView]};
 async function refresh() {
   CHANGES = await (await fetch("/api/cm/changes")).json();
   const [render, bind] = VIEWS[ME.view];
@@ -308,7 +361,8 @@ function choose(name) {
   const HERO = {requester: ["Requester", "Raise a change", "Submit an idea or change. The owner, priority and route are set for you."],
     approver: ["Board approver", label(ME.board || ""), "Requests awaiting this board's decision, with the confirmed assessment and risks."],
     owner: ["Change owner", "My change requests", "Assess, confirm, plan milestones and report progress."],
-    team: ["Delivery team", `${ME.work_area || ""} task board`, "Break milestones into tasks, move them on, hand work to other areas."]}[ME.view];
+    team: ["Delivery team", `${ME.work_area || ""} task board`, "Break milestones into tasks, move them on, hand work to other areas."],
+    overview: ["Leadership and PMO", "Change portfolio", "Every request: where it sits, its health, what is overdue and what was decided."]}[ME.view];
   [$("#hero-kicker").textContent, $("#hero-title").textContent, $("#hero-sub").textContent] = HERO;
   flash(""); refresh();
 }
