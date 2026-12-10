@@ -15,7 +15,7 @@ boards: [decision_board, project_board, quarterly_tech_board]
 # Owner: rule, not model. Default owner per work area; editable on the record.
 default_owners:
   IT: Alex Morgan
-  PMO: Jordan Lee
+  PMO: Alex Morgan
   HR: Priya Nair
   Site: Morgan Hayes
 
@@ -63,3 +63,33 @@ milestone_templates:
 
 # RAG: red if any open milestone or task is overdue; amber if one is due within this many days and not started.
 amber_window_days: 14
+
+# ROLES: named after Entra ID security groups. Locally the page's "Viewing as" switcher picks a persona;
+# in production the same group names would arrive in the Entra ID sign-in token, and the server checks are unchanged.
+groups:
+  CM-Requesters:                    {view: requester}
+  CM-Approvers-DecisionBoard:       {view: approver, board: decision_board}
+  CM-Approvers-ProjectBoard:        {view: approver, board: project_board}
+  CM-Approvers-QuarterlyTechBoard:  {view: approver, board: quarterly_tech_board}
+  CM-Owners:                        {view: owner}
+  CM-Team-IT:                       {view: team, work_area: IT}
+  CM-Team-HR:                       {view: team, work_area: HR}
+  CM-Team-Site:                     {view: team, work_area: Site}
+
+# Demo personas (fictional). One group each, to keep the demo clear.
+personas:
+  - {name: Chris Walker,  group: CM-Requesters}
+  - {name: Jordan Lee,    group: CM-Approvers-DecisionBoard}
+  - {name: Casey Brown,   group: CM-Approvers-ProjectBoard}
+  - {name: Robin Clarke,  group: CM-Approvers-QuarterlyTechBoard}
+  - {name: Alex Morgan,   group: CM-Owners}
+  - {name: Priya Nair,    group: CM-Owners}
+  - {name: Morgan Hayes,  group: CM-Owners}
+  - {name: Taylor Reid,   group: CM-Team-IT}
+  - {name: Jo Hart,       group: CM-Team-HR}
+  - {name: Lee Evans,     group: CM-Team-Site}
+
+# Stakeholder notice, sent when a milestone is marked done. Fixed template: no model involved.
+milestone_notice: >-
+  {id} {title}: milestone "{milestone}" was completed on {date} by {owner}.
+  Evidence: {evidence}. Next milestone: {next}. Supports: {goal}.

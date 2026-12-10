@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<!--
+CHANGE.HTML: Change Management Tracking. One static page, no build step, no network.
+A "Viewing as" switcher picks a demo persona; each persona belongs to one Entra-style group, which decides the view:
+  requester  intake form and my requests
+  approver   queue for one board: approve, return or reject
+  owner      assessment and confirmation, milestones, stakeholder notices, closure
+  team       task board for one work area: add, move and hand off tasks
+Every action calls /api/cm/... and the server checks the role again; the page only hides what a role cannot do.
+SOURCE: PATTERN FROM src/kit/core/static/index.html (colour tokens, card and button styles). Otherwise NEW (kit).
+AUTHORSHIP: drafted by Claude; reviewed by Connor.
+-->
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change Management Tracking</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { --accent:#2563EB; --accent-dark:#1D4ED8; --cream:#FFFBF5; --paper:#fff; --text:#292524; --muted:#57534E;
+          --line:#E7E0D8; --ok:#15803D; --warn:#B45309; --bad:#B91C1C; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:var(--font); color:var(--text); background:var(--cream); font-size:15px; line-height:1.5; }
+  header { display:flex; align-items:center; gap:16px; padding:12px 24px; background:var(--paper); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; flex-wrap:wrap; }
+  header h1 { font-size:1.1rem; margin:0; }
+  header .who { margin-left:auto; display:flex; gap:10px; align-items:center; }
+  main { max-width:1200px; margin:0 auto; padding:20px 24px 60px; }
+  .card { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
+  h2 { font-size:1.05rem; margin:0 0 4px; }
+  h3 { font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin:18px 0 8px; }
+  .desc, .muted { color:var(--muted); }
+  label { display:block; font-size:0.85rem; font-weight:600; margin:10px 0 4px; }
+  input, textarea, select { width:100%; font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:#fff; }
+  textarea { min-height:70px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; }
+  button { font:inherit; cursor:pointer; border-radius:6px; }
+  button.primary { background:var(--accent); color:#fff; border:0; padding:7px 14px; font-weight:600; }
+  button.primary:hover { background:var(--accent-dark); }
+  button.ghost { background:none; border:1px solid var(--line); padding:5px 10px; font-size:0.85rem; }
+  button.good { background:var(--ok); color:#fff; border:0; padding:7px 14px; font-weight:600; }
+  button.bad { background:var(--bad); color:#fff; border:0; padding:7px 14px; font-weight:600; }
+  button:disabled { opacity:0.45; cursor:not-allowed; }
+  .actions { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center; }
+  .pill { display:inline-block; font-size:0.75rem; padding:1px 8px; border-radius:999px; background:#F5EFE6; color:var(--muted); margin-right:4px; }
+  .pill.red { background:#FEE2E2; color:var(--bad); } .pill.amber { background:#FEF3C7; color:var(--warn); }
+  .pill.green { background:#DCFCE7; color:var(--ok); } .pill.draft { background:#EDE9FE; color:#5B21B6; }
+  .pill.group { background:#EFF6FF; color:var(--accent-dark); }
+  table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:0.8rem; }
+  .cols { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
+  .col { background:#F8F5F0; border-radius:8px; padding:10px; min-height:120px; }
+  .task { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:0.88rem; }
+  .task.late { border-color:var(--bad); }
+  .notice { background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; padding:10px 12px; margin-top:10px; }
+  .err { background:#FEF2F2; border:1px solid #FECACA; color:var(--bad); border-radius:8px; padding:8px 12px; margin-bottom:12px; }
+  .ok { background:#ECFDF5; border:1px solid #A7F3D0; color:var(--ok); border-radius:8px; padding:8px 12px; margin-bottom:12px; }
+  .ms { border-left:3px solid var(--line); padding:4px 0 4px 12px; margin:8px 0; }
+  .ms.done { border-color:var(--ok); } .ms.late { border-color:var(--bad); }
+  .ref { font-size:0.82rem; color:var(--muted); border-left:3px solid #DDD6FE; padding-left:8px; margin:4px 0; }
+  .audit { font-size:0.82rem; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Change Management Tracking</h1>
+  <span class="pill">Local demo · synthetic data</span>
+  <div class="who">
+    <span class="muted">Viewing as</span>
+    <select id="persona" style="width:auto"></select>
+    <span id="group" class="pill group"></span>
+  </div>
+</header>
+<main>
+  <div id="flash"></div>
+  <div id="view"></div>
+  <div class="card"><h3 style="margin-top:0">Recent activity (audit log)</h3><div id="audit" class="audit"></div></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const label = s => String(s ?? "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
+const today = new Date().toISOString().slice(0, 10);
+let CFG, CHANGES = [], ME;
+
+async function api(method, url, body) {
+  const r = await fetch(url, { method, headers: {"Content-Type": "application/json", "X-User": ME.name},
+                               body: body ? JSON.stringify(body) : undefined });
+  const data = await r.json();
+  if (!r.ok) throw new Error(data.err || r.statusText);
+  return data;
+}
+function flash(msg, bad) { $("#flash").innerHTML = msg ? `<div class="${bad ? "err" : "ok"}">${msg}</div>` : ""; }
+async function act(method, url, body, okMsg) {
+  try { const out = await api(method, url, body); flash(okMsg ? okMsg(out) : ""); await refresh(); return out; }
+  catch (e) { flash(esc(e.message), true); window.scrollTo(0, 0); }
+}
+const opts = (list, sel) => list.map(v => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(label(v))}</option>`).join("");
+const ragPill = r => r ? `<span class="pill ${r}">${r.toUpperCase()}</span>` : "";
+const statusPill = c => c.status !== "active" ? `<span class="pill red">${label(c.status)}</span>` : "";
+const head = c => `<h2>${esc(c.id)} · ${esc(c.title)}</h2>
+  <div class="muted"><span class="pill">${label(c.stage)}</span>${statusPill(c)}${ragPill(c.rag)}
+  <span class="pill">${esc(c.work_area)}</span><span class="pill">${label(c.type)}</span>
+  ${c.priority ? `<span class="pill">Priority: ${c.priority}</span>` : ""} Requester: ${esc(c.requester)} · Owner: ${esc(c.owner || "not set")}</div>`;
+const risksTable = c => c.risks.length ? `<table><tr><th>Risk</th><th>Category</th><th>Likelihood</th><th>Impact</th><th>Score</th><th>Mitigation</th></tr>
+  ${c.risks.map((r, i) => `<tr><td>${esc(r.risk)}</td><td>${label(r.category)}</td><td>${r.likelihood}</td><td>${r.impact}</td>
+  <td><b>${c.risk_scores[i]}</b>/9</td><td>${esc(r.mitigation || "")}</td></tr>`).join("")}</table>` : `<p class="muted">No risks recorded.</p>`;
+
+// REQUESTER
+function requesterView() {
+  const mine = CHANGES.filter(c => c.requester === ME.name);
+  return `<div class="card"><h2>Submit a change request</h2><p class="desc">All fields except the goal are required. The owner, priority and next step are set by rule when you submit.</p>
+  <form id="intake">
+    <label>Title</label><input name="title" required minlength="5">
+    <label>Description: what you need and why</label><textarea name="description" required minlength="20"></textarea>
+    <div class="row">
+      <div><label>Work area</label><select name="work_area" required><option value="">Choose</option>${opts(CFG.work_areas)}</select></div>
+      <div><label>Type</label><select name="type" required><option value="">Choose</option>${opts(CFG.types)}</select></div>
+      <div><label>Impact</label><select name="impact" required><option value="">Choose</option>${opts(["low","medium","high"])}</select></div>
+      <div><label>Urgency</label><select name="urgency" required><option value="">Choose</option>${opts(["low","medium","high"])}</select></div>
+    </div>
+    <label>Goal it supports (optional)</label><select name="linked_goal"><option value="">Not sure</option>${CFG.goals.map(g => `<option>${esc(g)}</option>`).join("")}</select>
+    <div class="actions"><button class="primary" type="submit">Submit request</button></div>
+  </form></div>
+  <div class="card"><h2>My requests</h2>${mine.length ? `<table><tr><th>ID</th><th>Title</th><th>Stage</th><th>Status</th><th>Owner</th></tr>
+  ${mine.map(c => `<tr><td>${c.id}</td><td>${esc(c.title)}</td><td>${label(c.stage)}</td><td>${label(c.status)}</td><td>${esc(c.owner)}</td></tr>`).join("")}</table>`
+  : `<p class="muted">None yet.</p>`}</div>`;
+}
+function bindRequester() {
+  $("#intake").onsubmit = async e => {
+    e.preventDefault();
+    const f = e.target; if (!f.reportValidity()) return;
+    const body = Object.fromEntries(new FormData(f)); if (!body.linked_goal) body.linked_goal = null;
+    await act("POST", "/api/cm/changes", body, c => `${c.id} submitted. Owner: ${esc(c.owner)} · priority: ${c.priority} · next: ${label(c.stage)}.`);
+  };
+}
+
+// APPROVER
+function approverView() {
+  const queue = CHANGES.filter(c => c.stage === ME.board && c.status === "active");
+  const decided = CHANGES.flatMap(c => c.approvals.filter(a => a.board === ME.board).map(a => ({...a, c})));
+  const title = id => (CHANGES.find(c => c.id === id) || {}).title || "";
+  return `<div class="card"><h2>${label(ME.board)}: decisions awaiting</h2><p class="desc">${queue.length} request(s). Approval needs an assessment the owner has confirmed.</p></div>
+  ${queue.map(c => `<div class="card">${head(c)}
+    <h3>Description</h3><p>${esc(c.description)}</p>
+    <h3>Impact assessment ${c.ai_drafted.includes("impact_assessment") ? `<span class="pill draft">AI draft, unconfirmed</span>` : ""}</h3>
+    <p>${esc(c.impact_assessment) || `<span class="muted">Not yet written.</span>`}</p>
+    <h3>Risks</h3>${risksTable(c)}
+    ${c.related_items.length ? `<h3>Related backlog items</h3>${c.related_items.map(i => `<div>${i} · ${esc(title(i))}</div>`).join("")}` : ""}
+    ${c.linked_goal ? `<h3>Supports</h3><div>${esc(c.linked_goal)}</div>` : ""}
+    ${c.approvals.length ? `<h3>Earlier decisions</h3>${c.approvals.map(a => `<div>${label(a.board)}: ${a.decision} by ${esc(a.approver)} on ${a.date}${a.notes ? ` · ${esc(a.notes)}` : ""}</div>`).join("")}` : ""}
+    <label>Notes (required to return or reject)</label><textarea id="n-${c.id}"></textarea>
+    <div class="actions">
+      <button class="good" ${c.ready_for_board ? "" : "disabled"} onclick="decide('${c.id}','approved')">Approve</button>
+      <button class="ghost" onclick="decide('${c.id}','returned')">Return for more information</button>
+      <button class="bad" onclick="decide('${c.id}','rejected')">Reject</button>
+      ${c.ready_for_board ? "" : `<span class="pill amber">Awaiting owner confirmation</span>`}
+    </div></div>`).join("")}
+  <div class="card"><h2>Decided by this board</h2>${decided.length ? `<table><tr><th>Date</th><th>Request</th><th>Decision</th><th>By</th><th>Notes</th></tr>
+  ${decided.sort((a, b) => b.date.localeCompare(a.date)).map(d => `<tr><td>${d.date}</td><td>${d.c.id} · ${esc(d.c.title)}</td><td>${d.decision}</td><td>${esc(d.approver)}</td><td>${esc(d.notes || "")}</td></tr>`).join("")}</table>` : `<p class="muted">None yet.</p>`}</div>`;
+}
+window.decide = (id, decision) => act("POST", `/api/cm/changes/${id}/decision`, {decision, notes: $(`#n-${id}`).value},
+  c => `${c.id} ${decision}. Now at: ${label(c.stage)}${c.status !== "active" ? ` (${c.status})` : ""}.`);
+
+// OWNER
+function ownerView() {
+  const mine = CHANGES.filter(c => c.owner === ME.name && c.status !== "rejected");
+  const needs = mine.filter(c => ["idea_submitted", ...CFG.boards].includes(c.stage) && !c.ready_for_board);
+  const waiting = mine.filter(c => CFG.boards.includes(c.stage) && c.ready_for_board);
+  const plan = mine.filter(c => c.stage === "change_management" && !c.milestones.length);
+  const delivery = mine.filter(c => c.stage === "in_delivery" || (c.stage === "change_management" && c.milestones.length));
+  const closed = mine.filter(c => c.stage === "closed");
+  return `<div class="card"><h2>My change requests</h2><p class="desc">${needs.length} need assessment · ${waiting.length} at a board · ${plan.length} need milestones · ${delivery.length} in delivery · ${closed.length} closed</p></div>
+  ${needs.map(c => `<div class="card">${head(c)}<h3>Description</h3><p>${esc(c.description)}</p>
+    <h3>Impact assessment ${c.ai_drafted.includes("impact_assessment") ? `<span class="pill draft">AI draft</span>` : ""}</h3>
+    <textarea id="ia-${c.id}">${esc(c.impact_assessment || "")}</textarea>
+    ${c.references.map(r => `<div class="ref">Source for ${label(r.field)}: ${esc(r.source)} · “${esc(r.quote)}”</div>`).join("")}
+    <h3>Risks ${c.ai_drafted.includes("risks") ? `<span class="pill draft">AI draft</span>` : ""}</h3>${risksTable(c)}
+    <div class="row"><input id="rk-${c.id}" placeholder="Add a risk"><select id="rc-${c.id}">${opts(CFG.risk_categories)}</select>
+      <select id="rl-${c.id}">${opts(["low","medium","high"], "medium")}</select><select id="ri-${c.id}">${opts(["low","medium","high"], "medium")}</select>
+      <input id="rm-${c.id}" placeholder="Mitigation"></div>
+    <div class="actions"><button class="ghost" onclick="assess('${c.id}')">Save assessment</button>
+      <button class="primary" onclick="confirmC('${c.id}')">Confirm for the board</button></div></div>`).join("")}
+  ${plan.map(c => `<div class="card">${head(c)}<p>Approved by every board. Milestones come from the ${label(c.type)} template; dates are set by rule.</p>
+    <div class="actions"><button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/milestones',{},x=>x.id+' moved to delivery with '+x.milestones.length+' milestones.')">Create milestones from template</button></div></div>`).join("")}
+  ${delivery.map(c => `<div class="card">${head(c)}${milestonesHtml(c, true)}
+    ${c.milestones.every(m => m.status === "done") ? `<h3>Closeout review</h3><textarea id="co-${c.id}" placeholder="Outcomes, lessons learned"></textarea>
+      <div class="actions"><button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/close',{closeout_review:$('#co-${c.id}').value},x=>x.id+' closed.')">Close request</button></div>` : ""}
+    <div id="notice-${c.id}"></div></div>`).join("")}
+  ${waiting.length ? `<div class="card"><h2>Waiting at a board</h2>${waiting.map(c => `<div>${c.id} · ${esc(c.title)} · ${label(c.stage)}</div>`).join("")}</div>` : ""}
+  ${closed.length ? `<div class="card"><h2>Closed</h2>${closed.map(c => `<div>${c.id} · ${esc(c.title)} · closed ${c.closed_at}<div class="muted">${esc(c.closeout_review || "")}</div></div>`).join("")}</div>` : ""}`;
+}
+function milestonesHtml(c, owner) {
+  return `<h3>Milestones</h3>${c.milestones.map((m, i) => {
+    const late = m.status !== "done" && m.due < today;
+    return `<div class="ms ${m.status === "done" ? "done" : late ? "late" : ""}"><b>${esc(m.name)}</b> · due ${m.due} · ${label(m.status)}
+      ${m.stakeholders_notified ? `<span class="pill green">Stakeholders notified</span>` : ""}${late ? `<span class="pill red">Overdue</span>` : ""}
+      ${m.tasks.map(t => `<div class="muted">• ${esc(t.title)} · ${esc(t.assignee)} (${t.work_area}) · due ${t.due} · ${label(t.status)}</div>`).join("")}
+      ${owner && m.status !== "done" ? `<div class="actions"><input id="ev-${c.id}-${i}" placeholder="Readiness evidence, e.g. test sign-off" style="max-width:380px">
+        <button class="ghost" onclick="done('${c.id}',${i})">Mark done and notify</button></div>` : ""}</div>`;
+  }).join("")}`;
+}
+window.assess = id => {
+  const c = CHANGES.find(x => x.id === id), risk = $(`#rk-${id}`).value.trim();
+  const risks = [...c.risks, ...(risk ? [{risk, category: $(`#rc-${id}`).value, likelihood: $(`#rl-${id}`).value, impact: $(`#ri-${id}`).value, mitigation: $(`#rm-${id}`).value || null}] : [])];
+  return act("POST", `/api/cm/changes/${id}/assess`, {impact_assessment: $(`#ia-${id}`).value, risks}, x => `${x.id} assessment saved.`);
+};
+window.confirmC = async id => { await assess(id); await act("POST", `/api/cm/changes/${id}/confirm`, {}, x => `${x.id} confirmed and ready for the ${label(x.stage)}.`); };
+window.done = async (id, i) => {
+  const out = await act("POST", `/api/cm/changes/${id}/milestones/${i}/done`, {evidence: $(`#ev-${id}-${i}`).value}, x => `Milestone done on ${x.id}. Stakeholder notice below.`);
+  if (out) $(`#notice-${id}`).innerHTML = `<div class="notice"><b>Notice sent to stakeholders</b> (locally shown here; Power Automate to Teams or Outlook in production)<br>${esc(out.notice)}</div>`;
+};
+
+// TEAM
+function teamView() {
+  const area = ME.work_area, tasks = [];
+  CHANGES.forEach(c => c.milestones.forEach((m, mi) => m.tasks.forEach((t, ti) => { if (t.work_area === area && c.stage !== "closed") tasks.push({c, m, mi, t, ti}); })));
+  const col = s => tasks.filter(x => x.t.status === s).map(({c, m, mi, t, ti}) => {
+    const late = t.status !== "done" && t.due < today;
+    return `<div class="task ${late ? "late" : ""}"><b>${esc(t.title)}</b>${late ? ` <span class="pill red">Overdue</span>` : ""}
+      <div class="muted">${c.id} · ${esc(m.name)} · ${esc(t.assignee)} · due ${t.due}</div>
+      <div class="actions"><select onchange="moveTask('${c.id}',${mi},${ti},{status:this.value})" style="width:auto">${opts(["not_started","in_progress","done"], t.status)}</select>
+      <select onchange="if(this.value) moveTask('${c.id}',${mi},${ti},{work_area:this.value})" style="width:auto"><option value="">Hand to…</option>${opts(CFG.work_areas.filter(a => a !== area))}</select></div></div>`;
+  }).join("") || `<p class="muted">None</p>`;
+  const mine = CHANGES.filter(c => c.work_area === area && c.stage === "in_delivery");
+  return `<div class="card"><h2>${area} team: task board</h2><p class="desc">Tasks assigned to ${area}, across every change. Handing a task to another area moves it to their board.</p>
+    <div class="cols"><div class="col"><h3 style="margin-top:0">Not started</h3>${col("not_started")}</div>
+    <div class="col"><h3 style="margin-top:0">In progress</h3>${col("in_progress")}</div><div class="col"><h3 style="margin-top:0">Done</h3>${col("done")}</div></div></div>
+  ${mine.map(c => `<div class="card">${head(c)}${milestonesHtml(c, false)}
+    <h3>Break a milestone into tasks</h3><div class="row"><select id="tm-${c.id}">${c.milestones.map((m, i) => m.status !== "done" ? `<option value="${i}">${esc(m.name)}</option>` : "").join("")}</select>
+    <input id="tt-${c.id}" placeholder="Task"><input id="ta-${c.id}" placeholder="Assignee (default: you)"><input id="td-${c.id}" type="date"></div>
+    <div class="actions"><button class="primary" onclick="addTask('${c.id}')">Add task</button></div></div>`).join("")}`;
+}
+window.moveTask = (id, milestone, task, change) => act("PATCH", `/api/cm/changes/${id}/tasks`, {milestone, task, ...change},
+  () => change.work_area ? `Task handed to ${change.work_area}.` : "Task updated.");
+window.addTask = id => act("POST", `/api/cm/changes/${id}/tasks`, {milestone: $(`#tm-${id}`).value, title: $(`#tt-${id}`).value,
+  assignee: $(`#ta-${id}`).value || null, due: $(`#td-${id}`).value || null}, () => "Task added.");
+
+// SHELL
+const VIEWS = {requester: [requesterView, bindRequester], approver: [approverView], owner: [ownerView], team: [teamView]};
+async function refresh() {
+  CHANGES = await (await fetch("/api/cm/changes")).json();
+  const [render, bind] = VIEWS[ME.view];
+  $("#view").innerHTML = render(); if (bind) bind();
+  const log = (await (await fetch("/api/audit?limit=60")).json()).filter(e => e.plugin === "change").slice(0, 12);
+  $("#audit").innerHTML = log.map(e => `<div>${e.at.replace("T", " ").slice(0, 19)} · ${esc(e.actor)} · ${label(e.action)} · ${esc(e.subject_id)}</div>`).join("") || "No activity yet.";
+}
+function choose(name) {
+  const p = CFG.personas.find(x => x.name === name) || CFG.personas[0];
+  ME = {name: p.name, group: p.group, ...CFG.groups[p.group]};
+  localStorage.setItem("cm-persona", p.name);
+  $("#group").textContent = `Entra group (simulated): ${p.group}`;
+  flash(""); refresh();
+}
+(async () => {
+  CFG = await (await fetch("/api/cm/config")).json();
+  $("#persona").innerHTML = CFG.personas.map(p => `<option>${esc(p.name)}</option>`).join("");
+  $("#persona").value = localStorage.getItem("cm-persona") || CFG.personas[0].name;
+  $("#persona").onchange = e => choose(e.target.value);
+  choose($("#persona").value);
+})();
+</script>
+</body>
+</html>

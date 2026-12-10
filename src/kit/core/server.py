@@ -235,6 +235,12 @@ def create_app(settings: Settings | None = None) -> Flask:
         limit = request.args.get("limit", type=int) or 200
         return jsonify(list(reversed(ctx.audit.read(request.args.get("subject_id"), limit))))
 
+    # CHANGE REGISTER: routes for the Change Management Tracking brief (src/kit/change/api.py)
+    # SOURCE: NEW (kit)
+    from kit.change.api import make_blueprint
+    _ctx = lambda: make_context(settings, next(iter(plugins.values())))      # noqa: E731
+    app.register_blueprint(make_blueprint(lambda: _ctx().store, lambda: _ctx().audit))
+
     # OPENAPI
     # SOURCE: NEW (kit). Built from the plugins' Pydantic models, so the spec never drifts from the code.
     @app.get("/openapi.json")

@@ -134,6 +134,7 @@ def build(today: date | None = None) -> list[ChangeRequest]:
         description="Four control room PCs run an operating system that no longer receives security updates.",
         requester="Alex Morgan", work_area="IT", type="technical_risk", impact="high", urgency="high",
         linked_goal="Company: modern, secure IT estate", confirmed_by="Alex Morgan",
+        impact_assessment="Affects control room operations at one site. An exploit could disrupt plant monitoring.",
         risks=[Risk(risk="Security exploit on an unpatched control room PC", category="technical",
                     likelihood="high", impact="high", mitigation="Isolate from the office network until upgraded")],
         created_at=d(-4), stage="idea_submitted")
