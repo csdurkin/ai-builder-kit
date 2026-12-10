@@ -65,7 +65,7 @@ src/kit/
   plugins/     one file per task, plus <name>.cases.yaml; the server finds them on start
 ```
 
-A plugin is a module with `NAME`, `TITLE`, `DESCRIPTION`, Pydantic `Input` and `Output`, `SAMPLES`, `run(inp, ctx)` and `mock_reply(system, user)`. See [docs/NEW_PLUGIN.md](docs/NEW_PLUGIN.md).
+A plugin is a module with `NAME`, `TITLE`, `DESCRIPTION`, Pydantic `Input` and `Output`, `SAMPLES`, `run(inp, ctx)` and `mock_reply(system, user)`. See [docs/NEW_PLUGIN.md](docs/NEW_PLUGIN.md). On the day, start with the fill-in [docs/WORKSHEET.md](docs/WORKSHEET.md).
 
 ## Provider and cache modes
 
