@@ -85,7 +85,7 @@ def draft(cr: ChangeRequest, ctx) -> list[str]:
 # MILESTONES: the AI tailors the template; it may not add or drop a slot, and it never sets dates
 class PlannedTask(BaseModel):
     title: str
-    work_area: Literal["IT", "HR", "Site"]          # the area best placed to do it: cross-area work is a hand-off
+    work_area: Literal["IT", "HR", "Site", "PMO"]          # the area best placed to do it: cross-area work is a hand-off
 
 
 class PlannedMilestone(BaseModel):
@@ -106,7 +106,7 @@ def propose_milestones(cr: ChangeRequest, ctx, start: date) -> bool:
     slots = "\n".join(f"{i}. {m.name} (due {m.due})" for i, m in enumerate(base))
     system = ("You tailor a fixed milestone template to one technology change request. For every slot give: a specific "
               "milestone name (an outcome, not an activity), 'done_when' (one checkable sentence) and one to three tasks "
-              "(activities that reach it), each with the work area best placed to do it (IT, HR or Site). "
+              "(activities that reach it), each with the work area best placed to do it (IT, HR, Site or PMO). "
               "Keep every slot, in order, and add none. Do not give dates.")
     user = f"{request_text(cr)}\nAssessment:\n{cr.impact_assessment or ''}\nTemplate slots:\n{slots}"
     cr.milestones = base
@@ -182,7 +182,7 @@ SCRIPTED_PLAN = [
     ("Pilot live at one gatehouse", "Two weeks of sign-ins with no paper book in use.",
      [("Mount the tablet at the gatehouse", "Site"), ("Train each gatehouse shift", "Site")]),
     ("Live at all gatehouses", "Paper visitor books withdrawn at every site.", [("Roll out to remaining gatehouses", "IT")]),
-    ("Closure review", "Closeout review written and lessons shared.", [("Collect feedback from gatehouse staff", "Site")]),
+    ("Closure review", "Closeout review written and lessons shared.", [("Collect feedback from gatehouse staff", "Site"), ("Record lessons in the register", "PMO")]),
 ]
 
 
@@ -206,7 +206,7 @@ def mock_reply(system: str, user: str) -> str:
     walk = "visitor" in user.lower() and "gatehouse" in user.lower()
     if "Template slots:" in user:
         area = user.split("Work area: ", 1)[-1].split("\n", 1)[0]
-        area = area if area in ("IT", "HR", "Site") else "IT"
+        area = area if area in ("IT", "HR", "Site", "PMO") else "IT"
         slots = [ln.split(". ", 1)[1].rsplit(" (due", 1)[0] for ln in user.split("Template slots:\n", 1)[1].splitlines() if ". " in ln]
         if walk and len(slots) == len(SCRIPTED_PLAN):
             plan = [{"slot": i, "name": n, "done_when": d, "tasks": [{"title": a, "work_area": w} for a, w in t]}

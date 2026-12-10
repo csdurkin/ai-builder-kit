@@ -113,7 +113,7 @@ def test_ai_proposes_milestones_with_tasks_and_team_edits(client):
     assert len(ms) == 6 and ms[2]["name"] == "Evacuation list tested" and ms[2]["ai_drafted"]
     assert all(m["tasks"] and m["done_when"] for m in ms)
     assert cr["next"] == {"who": "Site team member", "action": 'Complete task "Agree sign-in fields with the HSE lead"'}
-    assert {t["work_area"] for m in ms for t in m["tasks"]} == {"IT", "HR", "Site"}           # work spread across areas
+    assert {t["work_area"] for m in ms for t in m["tasks"]} == {"IT", "HR", "Site", "PMO"}    # work spread across areas
     s, cr = call(client, "PATCH", f"/api/cm/changes/{i}/milestones/4", "IT team member", {"name": "Live at both gatehouses"})
     assert cr["milestones"][4]["name"] == "Live at both gatehouses" and not cr["milestones"][4]["ai_drafted"]
     s, cr = call(client, "POST", f"/api/cm/changes/{i}/milestones/add", "IT team member",

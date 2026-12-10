@@ -238,7 +238,7 @@ def make_blueprint(get_store, get_audit, get_ctx=None) -> Blueprint:
         user = current_user()
         if user["view"] == "owner" and user["name"] == cr.owner:
             return user
-        if user["view"] == "team" and user.get("work_area") in (cr.work_area, "IT" if cr.work_area == "PMO" else None):
+        if user["view"] == "team" and user.get("work_area") == cr.work_area:
             return user
         raise Denied(f"{user['name']} may not change this plan.")
 

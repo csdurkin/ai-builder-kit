@@ -15,7 +15,7 @@ boards: [decision_board, project_board, quarterly_tech_board]
 # Owner: rule, not model. Default owner per work area; editable on the record.
 default_owners:
   IT: IT owner
-  PMO: IT owner
+  PMO: PMO owner
   HR: HR owner
   Site: Site owner
 
@@ -75,21 +75,24 @@ groups:
   CM-Team-IT:                       {view: team, work_area: IT}
   CM-Team-HR:                       {view: team, work_area: HR}
   CM-Team-Site:                     {view: team, work_area: Site}
+  CM-Team-PMO:                      {view: team, work_area: PMO}
   CM-Leadership:                    {view: overview}
   CM-Leadership-Monthly:            {view: monthly}
 
 # Demo personas, named by role. One group each, to keep the demo clear.
 personas:                          # in the order a request meets them; a shared step number means ONE of them acts, by work area
   - {name: Requester,                      group: CM-Requesters,                   step: 1}
-  - {name: IT owner,                       group: CM-Owners,                       step: 2, label: "Owner, IT and PMO requests"}
+  - {name: IT owner,                       group: CM-Owners,                       step: 2, label: "Owner, IT requests only"}
   - {name: HR owner,                       group: CM-Owners,                       step: 2, label: "Owner, HR requests only"}
   - {name: Site owner,                     group: CM-Owners,                       step: 2, label: "Owner, Site requests only"}
+  - {name: PMO owner,                      group: CM-Owners,                       step: 2, label: "Owner, PMO requests only"}
   - {name: Decision Board approver,        group: CM-Approvers-DecisionBoard,      step: 3}
   - {name: Project Board approver,         group: CM-Approvers-ProjectBoard,       step: 4}
   - {name: Quarterly Tech Board approver,  group: CM-Approvers-QuarterlyTechBoard, step: 5}
   - {name: IT team member,                 group: CM-Team-IT,                      step: 6, label: "Team, IT tasks only"}
   - {name: HR team member,                 group: CM-Team-HR,                      step: 6, label: "Team, HR tasks only"}
   - {name: Site team member,               group: CM-Team-Site,                    step: 6, label: "Team, Site tasks only"}
+  - {name: PMO team member,                group: CM-Team-PMO,                     step: 6, label: "Team, PMO tasks only"}
   - {name: Leadership overview,            group: CM-Leadership,                   step: 7}
   - {name: Monthly review,                 group: CM-Leadership-Monthly,           step: 8}
 
