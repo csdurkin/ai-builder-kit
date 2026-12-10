@@ -418,7 +418,10 @@ async function refresh() {
   const pin = f ? `<div class="card pinned"><div class="muted" style="display:flex;justify-content:space-between">Following this request
     <button class="ghost" onclick="unfollow()">Stop following</button></div>${head(f, true)}${assessBlock(f)}</div>` : "";
   $("#view").innerHTML = alertsPanel() + pin + render(); if (bind) bind();
-  if (SCROLL) { const a = document.querySelectorAll(`#card-${SCROLL}`); (a[1] || a[0])?.scrollIntoView({behavior: "smooth", block: "start"}); SCROLL = null; }
+  // Keep the followed request's action card directly under the pinned summary, so nothing jumps
+  if (f) { const a = document.querySelectorAll(`#card-${f.id}`), card = a[1]?.closest(".card"), pinned = document.querySelector(".pinned");
+    if (card && pinned && card !== pinned) { pinned.after(card); card.style.borderColor = "var(--accent)"; } }
+  if (SCROLL) { window.scrollTo({top: 0}); SCROLL = null; }
 }
 function choose(name) {
   const p = CFG.personas.find(x => x.name === name) || CFG.personas[0];
