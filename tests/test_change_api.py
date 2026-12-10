@@ -53,3 +53,27 @@ def test_roles_enforced(client):
 
 def test_return_needs_reason(client):
     assert call(client, "POST", "/api/cm/changes/CR-003/decision", "Project Board approver", {"decision": "returned"})[0] == 400
+
+
+def test_next_step_guides_the_demo(client):
+    s, cr = call(client, "POST", "/api/cm/changes", "Requester", {
+        "title": "Room booking screens", "description": "Meeting rooms are double booked because nobody can see who has them.",
+        "work_area": "IT", "type": "new_project", "impact": "low", "urgency": "low"})
+    assert cr["next"] == {"who": "IT owner", "action": "Write and confirm the assessment"}
+    call(client, "POST", f"/api/cm/changes/{cr['id']}/assess", "IT owner", {"impact_assessment": "Office staff."})
+    s, cr = call(client, "POST", f"/api/cm/changes/{cr['id']}/confirm", "IT owner")
+    assert cr["next"]["who"] == "Decision Board approver"
+    s, rows = call(client, "GET", "/api/cm/changes", "Requester")
+    nxt = {r["id"]: r["next"] for r in rows}
+    assert nxt["CR-004"]["who"] == "Site team member" and nxt["CR-011"] is None
+
+
+def test_returned_request_can_be_resubmitted(client):
+    s, cr = call(client, "POST", "/api/cm/changes/CR-007/assess", "IT owner", {"impact_assessment": "Used by 12 analysts."})
+    s, cr = call(client, "POST", "/api/cm/changes/CR-007/confirm", "IT owner")
+    assert cr["status"] == "active" and cr["next"]["who"] == "Decision Board approver"
+
+
+def test_reset_reloads_seed(client):
+    call(client, "POST", "/api/cm/changes/CR-003/decision", "Project Board approver", {"decision": "approved"})
+    assert call(client, "POST", "/api/cm/reset", "Requester")[1]["count"] == 12

@@ -58,6 +58,13 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
   .ms { border-left:3px solid var(--line); padding:4px 0 4px 12px; margin:8px 0; }
   .ms.done { border-color:var(--ok); } .ms.late { border-color:var(--bad); }
   .ref { font-size:0.82rem; color:var(--muted); border-left:3px solid #DDD6FE; padding-left:8px; margin:4px 0; }
+  .next { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:8px 12px; margin:10px 0 4px; }
+  .next.mine { background:#ECFDF5; border-color:#A7F3D0; }
+  .track { display:flex; gap:4px; margin:10px 0 2px; flex-wrap:wrap; }
+  .track span { font-size:0.75rem; padding:3px 9px; border-radius:4px; background:#F5EFE6; color:var(--muted); }
+  .track span.past { background:#DCFCE7; color:var(--ok); } .track span.now { background:var(--accent); color:#fff; font-weight:600; }
+  .track span.stop { background:var(--bad); color:#fff; font-weight:600; }
+  .pinned { border:2px solid var(--accent); }
   .audit { font-size:0.82rem; color:var(--muted); }
 </style>
 </head>
@@ -69,6 +76,7 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
     <span class="muted">Viewing as</span>
     <select id="persona" style="width:auto"></select>
     <span id="group" class="pill group"></span>
+    <button class="ghost" onclick="resetDemo()">Reset demo</button>
   </div>
 </header>
 <main>
@@ -81,7 +89,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 const label = s => String(s ?? "").replace(/_/g, " ").replace(/^./, c => c.toUpperCase());
 const today = new Date().toISOString().slice(0, 10);
-let CFG, CHANGES = [], ME;
+let CFG, CHANGES = [], ME, FOLLOW = localStorage.getItem("cm-follow"), SCROLL = null;
 
 async function api(method, url, body) {
   const r = await fetch(url, { method, headers: {"Content-Type": "application/json", "X-User": ME.name},
@@ -98,10 +106,16 @@ async function act(method, url, body, okMsg) {
 const opts = (list, sel) => list.map(v => `<option value="${esc(v)}" ${v === sel ? "selected" : ""}>${esc(label(v))}</option>`).join("");
 const ragPill = r => r ? `<span class="pill ${r}">${r.toUpperCase()}</span>` : "";
 const statusPill = c => c.status !== "active" ? `<span class="pill red">${label(c.status)}</span>` : "";
-const head = c => `<h2>${esc(c.id)} · ${esc(c.title)}</h2>
+const SHORT = {idea_submitted:"Idea", decision_board:"Decision Board", project_board:"Project Board", quarterly_tech_board:"Quarterly Tech Board", change_management:"Change mgmt", in_delivery:"Delivery", closed:"Closed"};
+const track = c => { const i = CFG.stages.indexOf(c.stage);
+  return `<div class="track">${CFG.stages.map((s, j) => `<span class="${j < i ? "past" : j === i ? (c.status === "rejected" || c.status === "returned" ? "stop" : "now") : ""}">${SHORT[s]}</span>`).join("")}</div>`; };
+const nextBox = c => !c.next ? `<div class="next"><b>${c.stage === "closed" ? "Closed." : "Rejected. No further action."}</b></div>`
+  : c.next.who === ME.name ? `<div class="next mine"><b>Your turn:</b> ${esc(c.next.action)}</div>`
+  : `<div class="next">Next step: <b>${esc(c.next.who)}</b> · ${esc(c.next.action)} <button class="primary" onclick="switchTo('${esc(c.next.who)}','${c.id}')">Switch to ${esc(c.next.who)}</button></div>`;
+const head = c => `<a id="card-${c.id}"></a>${track(c)}<h2>${esc(c.id)} · ${esc(c.title)}</h2>
   <div class="muted"><span class="pill">${label(c.stage)}</span>${statusPill(c)}${ragPill(c.rag)}
   <span class="pill">${esc(c.work_area)}</span><span class="pill">${label(c.type)}</span>
-  ${c.priority ? `<span class="pill">Priority: ${c.priority}</span>` : ""} Requester: ${esc(c.requester)} · Owner: ${esc(c.owner || "not set")}</div>`;
+  ${c.priority ? `<span class="pill">Priority: ${c.priority}</span>` : ""} Requester: ${esc(c.requester)} · Owner: ${esc(c.owner || "not set")}</div>${nextBox(c)}`;
 const risksTable = c => c.risks.length ? `<table><tr><th>Risk</th><th>Category</th><th>Likelihood</th><th>Impact</th><th>Score</th><th>Mitigation</th></tr>
   ${c.risks.map((r, i) => `<tr><td>${esc(r.risk)}</td><td>${label(r.category)}</td><td>${r.likelihood}</td><td>${r.impact}</td>
   <td><b>${c.risk_scores[i]}</b>/9</td><td>${esc(r.mitigation || "")}</td></tr>`).join("")}</table>` : `<p class="muted">No risks recorded.</p>`;
@@ -131,7 +145,8 @@ function bindRequester() {
     e.preventDefault();
     const f = e.target; if (!f.reportValidity()) return;
     const body = Object.fromEntries(new FormData(f)); if (!body.linked_goal) body.linked_goal = null;
-    await act("POST", "/api/cm/changes", body, c => `${c.id} submitted. Owner: ${esc(c.owner)} · priority: ${c.priority} · next: ${label(c.stage)}.`);
+    const c = await act("POST", "/api/cm/changes", body, c => `${c.id} submitted. Owner: ${esc(c.owner)} · priority: ${c.priority} · next: ${label(c.stage)}.`);
+    if (c) { FOLLOW = c.id; localStorage.setItem("cm-follow", FOLLOW); await refresh(); }
   };
 }
 
@@ -165,8 +180,8 @@ window.decide = (id, decision) => act("POST", `/api/cm/changes/${id}/decision`, 
 // OWNER
 function ownerView() {
   const mine = CHANGES.filter(c => c.owner === ME.name && c.status !== "rejected");
-  const needs = mine.filter(c => ["idea_submitted", ...CFG.boards].includes(c.stage) && !c.ready_for_board);
-  const waiting = mine.filter(c => CFG.boards.includes(c.stage) && c.ready_for_board);
+  const needs = mine.filter(c => ["idea_submitted", ...CFG.boards].includes(c.stage) && (!c.ready_for_board || c.status === "returned"));
+  const waiting = mine.filter(c => CFG.boards.includes(c.stage) && c.ready_for_board && c.status === "active");
   const plan = mine.filter(c => c.stage === "change_management" && !c.milestones.length);
   const delivery = mine.filter(c => c.stage === "in_delivery" || (c.stage === "change_management" && c.milestones.length));
   const closed = mine.filter(c => c.stage === "closed");
@@ -236,12 +251,21 @@ window.moveTask = (id, milestone, task, change) => act("PATCH", `/api/cm/changes
 window.addTask = id => act("POST", `/api/cm/changes/${id}/tasks`, {milestone: $(`#tm-${id}`).value, title: $(`#tt-${id}`).value,
   assignee: $(`#ta-${id}`).value || null, due: $(`#td-${id}`).value || null}, () => "Task added.");
 
+// DEMO FLOW: switch to whoever acts next, follow one request, reset
+window.switchTo = (name, id) => { FOLLOW = id; localStorage.setItem("cm-follow", id); SCROLL = id; $("#persona").value = name; choose(name); };
+window.unfollow = () => { FOLLOW = null; localStorage.removeItem("cm-follow"); refresh(); };
+window.resetDemo = async () => { await api("POST", "/api/cm/reset"); FOLLOW = null; localStorage.removeItem("cm-follow"); flash("Demo reset: 12 seeded requests reloaded."); refresh(); };
+
 // SHELL
 const VIEWS = {requester: [requesterView, bindRequester], approver: [approverView], owner: [ownerView], team: [teamView]};
 async function refresh() {
   CHANGES = await (await fetch("/api/cm/changes")).json();
   const [render, bind] = VIEWS[ME.view];
-  $("#view").innerHTML = render(); if (bind) bind();
+  const f = CHANGES.find(c => c.id === FOLLOW);
+  const pin = f ? `<div class="card pinned"><div class="muted" style="display:flex;justify-content:space-between">Following this request
+    <button class="ghost" onclick="unfollow()">Stop following</button></div>${head(f)}</div>` : "";
+  $("#view").innerHTML = pin + render(); if (bind) bind();
+  if (SCROLL) { const a = document.querySelectorAll(`#card-${SCROLL}`); (a[1] || a[0])?.scrollIntoView({behavior: "smooth", block: "start"}); SCROLL = null; }
   const log = (await (await fetch("/api/audit?limit=60")).json()).filter(e => e.plugin === "change").slice(0, 12);
   $("#audit").innerHTML = log.map(e => `<div>${e.at.replace("T", " ").slice(0, 19)} · ${esc(e.actor)} · ${label(e.action)} · ${esc(e.subject_id)}</div>`).join("") || "No activity yet.";
 }

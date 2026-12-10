@@ -16,6 +16,7 @@
 #   POST /api/cm/changes/<id>/tasks           team adds a task to a milestone
 #   PATCH /api/cm/changes/<id>/tasks          team moves or reassigns a task (reassigning is the hand-off)
 #   POST /api/cm/changes/<id>/close           owner closes with a closeout review
+#   POST /api/cm/reset                        reload the seed data (demo only)
 #Authorship: drafted by Claude; reviewed by Connor.
 # SOURCE: NEW (kit)
 
@@ -57,6 +58,34 @@ def require(view: str, **match) -> dict:
     return user
 
 
+def persona_for(group: str) -> str:
+    return next(p["name"] for p in config()["personas"] if p["group"] == group)
+
+
+def next_step(cr: ChangeRequest, ready: bool) -> dict | None:
+    """Who acts next, and what they do. Drives the page's "Next step" banner."""
+    if cr.status == "rejected" or cr.stage == "closed":
+        return None
+    if cr.stage in ("idea_submitted", *NEXT_STAGE) and (not ready or cr.status == "returned"):
+        what = "Add the missing information and confirm" if cr.status == "returned" else "Write and confirm the assessment"
+        return {"who": cr.owner, "action": what}
+    if cr.stage in NEXT_STAGE:
+        board = {"decision_board": "DecisionBoard", "project_board": "ProjectBoard",
+                 "quarterly_tech_board": "QuarterlyTechBoard"}[cr.stage]
+        return {"who": persona_for(f"CM-Approvers-{board}"), "action": "Approve, return or reject"}
+    if not cr.milestones:
+        return {"who": cr.owner, "action": "Create milestones from the template"}
+    m = next((m for m in cr.milestones if m.status != "done"), None)
+    if m is None:
+        return {"who": cr.owner, "action": "Write the closeout review and close"}
+    if not m.tasks:
+        return {"who": persona_for(f"CM-Team-{cr.work_area}"), "action": f'Break "{m.name}" into tasks'}
+    t = next((t for t in m.tasks if t.status != "done"), None)
+    if t:
+        return {"who": persona_for(f"CM-Team-{t.work_area}"), "action": f'Complete task "{t.title}"'}
+    return {"who": cr.owner, "action": f'Mark "{m.name}" done with evidence'}
+
+
 def make_blueprint(get_store, get_audit) -> Blueprint:
     bp = Blueprint("change", __name__)
 
@@ -82,7 +111,8 @@ def make_blueprint(get_store, get_audit) -> Blueprint:
         out["rag"] = rag(cr, today)
         out["overdue"] = [{**o, "due": o["due"].isoformat()} for o in overdue(cr, today)]
         out["risk_scores"] = [risk_score(r) for r in cr.risks]
-        out["ready_for_board"] = bool(cr.impact_assessment) and not cr.ai_drafted and bool(cr.confirmed_by)
+        out["ready_for_board"] = ready = bool(cr.impact_assessment) and not cr.ai_drafted and bool(cr.confirmed_by)
+        out["next"] = next_step(cr, ready)
         return out
 
     @bp.errorhandler(Denied)
@@ -110,6 +140,13 @@ def make_blueprint(get_store, get_audit) -> Blueprint:
         c = config()
         keys = ("work_areas", "types", "stages", "boards", "goals", "groups", "personas", "risk_categories")
         return jsonify({k: c[k] for k in keys})
+
+    @bp.post("/api/cm/reset")
+    def reset():
+        from kit.change.seed import seed
+        ids = seed(get_store())
+        get_audit().append(request.headers.get("X-User", "demo"), "demo_reset", "change", None, {"count": len(ids)})
+        return jsonify({"count": len(ids)})
 
     @bp.get("/api/cm/changes")
     def list_changes():
@@ -151,6 +188,8 @@ def make_blueprint(get_store, get_audit) -> Blueprint:
         if not cr.impact_assessment:
             raise ValueError("Write the impact assessment first")
         confirmed, cr.ai_drafted, cr.confirmed_by = cr.ai_drafted, [], user["name"]
+        if cr.status == "returned":
+            cr.status = "active"                                # resubmitted to the same board
         return jsonify(save(cr, user["name"], "confirmed_drafts", {"fields": confirmed}))
 
     @bp.post("/api/cm/changes/<cid>/decision")
