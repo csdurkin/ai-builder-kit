@@ -352,16 +352,19 @@ function monthlyView() {
 // TEAM
 function teamView() {
   const area = ME.work_area, tasks = [];
-  CHANGES.forEach(c => c.milestones.forEach((m, mi) => m.tasks.forEach((t, ti) => { if (t.work_area === area && c.stage !== "closed") tasks.push({c, m, mi, t, ti}); })));
+  const f = CHANGES.find(c => c.id === FOLLOW);           // following one request: show only its tasks, so the demo stays on it
+  CHANGES.forEach(c => c.milestones.forEach((m, mi) => m.tasks.forEach((t, ti) => { if (t.work_area === area && c.stage !== "closed" && (!f || c === f)) tasks.push({c, m, mi, t, ti}); })));
   const col = s => tasks.filter(x => x.t.status === s).map(({c, m, mi, t, ti}) => {
     const late = t.status !== "done" && t.due < today;
-    return `<div class="task ${late ? "late" : ""}"><b>${esc(t.title)}</b>${late ? ` <span class="pill red">Overdue</span>` : ""}
+    const isNext = c.next && c.next.who === ME.name && c.next.action.includes(`"${t.title}"`);
+    return `<div class="task ${late ? "late" : ""}" ${isNext ? `style="border-color:var(--accent);border-width:2px"` : ""}><b>${esc(t.title)}</b>${isNext ? ` <span class="pill draft">Next</span>` : ""}${late ? ` <span class="pill red">Overdue</span>` : ""}
       <div class="muted">${c.id} · ${esc(m.name)} · ${esc(t.assignee)} · due ${t.due}</div>
       <div class="actions"><select onchange="moveTask('${c.id}',${mi},${ti},{status:this.value})" style="width:auto">${opts(["not_started","in_progress","done"], t.status)}</select>
       <select onchange="if(this.value) moveTask('${c.id}',${mi},${ti},{work_area:this.value})" style="width:auto"><option value="">Hand to…</option>${opts(CFG.work_areas.filter(a => a !== area))}</select></div></div>`;
   }).join("") || `<p class="muted">None</p>`;
-  const mine = CHANGES.filter(c => c.work_area === area && c.stage === "in_delivery");
-  return `<div class="card"><h2>${area} team: task board</h2><p class="desc">Tasks assigned to ${area}, across every change. Handing a task to another area moves it to their board.</p>
+  const mine = CHANGES.filter(c => c.work_area === area && c.stage === "in_delivery" && (!f || c === f));
+  const other = f && f.work_area !== area && f.milestones.length ? `<div class="card">${head(f)}${milestonesHtml(f, false)}</div>` : "";
+  return `${other}<div class="card"><h2>${area} team: task board${f ? ` for ${f.id}` : ""}</h2><p class="desc">${f ? `Showing ${f.id} only. Stop following to see every change.` : `Tasks assigned to ${area}, across every change.`} Handing a task to another area moves it to their board.</p>
     <div class="cols"><div class="col"><h3 style="margin-top:0">Not started</h3>${col("not_started")}</div>
     <div class="col"><h3 style="margin-top:0">In progress</h3>${col("in_progress")}</div><div class="col"><h3 style="margin-top:0">Done</h3>${col("done")}</div></div></div>
   ${mine.map(c => `<div class="card">${head(c)}${milestonesHtml(c, "team")}
