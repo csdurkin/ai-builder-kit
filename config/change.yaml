@@ -81,7 +81,7 @@ groups:
 # Demo personas, named by role. One group each, to keep the demo clear.
 personas:                          # in the order a request meets them; a shared step number means ONE of them acts, by work area
   - {name: Requester,                      group: CM-Requesters,                   step: 1}
-  - {name: IT owner,                       group: CM-Owners,                       step: 2, label: "Owner, IT requests only"}
+  - {name: IT owner,                       group: CM-Owners,                       step: 2, label: "Owner, IT and PMO requests"}
   - {name: HR owner,                       group: CM-Owners,                       step: 2, label: "Owner, HR requests only"}
   - {name: Site owner,                     group: CM-Owners,                       step: 2, label: "Owner, Site requests only"}
   - {name: Decision Board approver,        group: CM-Approvers-DecisionBoard,      step: 3}
