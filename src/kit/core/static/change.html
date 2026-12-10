@@ -16,62 +16,83 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Change Management Tracking</title>
 <link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-  :root { --accent:#2563EB; --accent-dark:#1D4ED8; --cream:#FFFBF5; --paper:#fff; --text:#292524; --muted:#57534E;
-          --line:#E7E0D8; --ok:#15803D; --warn:#B45309; --bad:#B91C1C; --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  /* STYLE: PATTERN FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
+     web/src/muiStyling/theme.js (palette, Inter + Plus Jakarta Sans type scale, frosted sticky bar, pill chips,
+     quiet tables) and web/src/lib/design.js (sunset band stops, warm surface hairline and shadow, dark rust hero).
+     CHANGES: MUI theme rewritten as plain CSS; one hero band and one sunset background instead of per-step bands.
+     Fonts load from Google Fonts when online; system fonts otherwise. */
+  :root { --accent:#2563EB; --accent-dark:#1D4ED8; --accent-tint:#EFF6FF; --orange:#C2410C; --rust:#9A3412; --rust-dark:#7C2D12;
+          --rust-deep:#431407; --apricot:#FDBA74; --cream:#FFFBF5; --text:#292524; --muted:#57534E; --ok:#15803D; --warn:#B45309; --bad:#B91C1C;
+          --hair: rgba(124,45,18,0.12); --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+          --head: "Plus Jakarta Sans", Inter, system-ui, -apple-system, "Segoe UI", Arial, sans-serif; }
   * { box-sizing:border-box; }
-  body { margin:0; font-family:var(--font); color:var(--text); background:var(--cream); font-size:15px; line-height:1.5; }
-  header { display:flex; align-items:center; gap:16px; padding:12px 24px; background:var(--paper); border-bottom:1px solid var(--line); position:sticky; top:0; z-index:2; flex-wrap:wrap; }
-  header h1 { font-size:1.1rem; margin:0; }
+  body { margin:0; font-family:var(--font); color:var(--text); font-size:15px; line-height:1.6; font-variant-numeric:tabular-nums;
+         background: linear-gradient(180deg, #FFFBF5 0%, #FFF4E6 40%, #FFEBD4 75%, #FFDDB8 100%) fixed; min-height:100vh; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 28px; position:sticky; top:0; z-index:3; flex-wrap:wrap;
+           background:rgba(255,251,245,0.75); backdrop-filter:saturate(180%) blur(12px); -webkit-backdrop-filter:saturate(180%) blur(12px);
+           border-bottom:1px solid rgba(124,45,18,0.10); }
+  header h1 { font-family:var(--head); font-size:1.2rem; font-weight:800; letter-spacing:-0.01em; margin:0; color:var(--rust-dark); }
   header .who { margin-left:auto; display:flex; gap:10px; align-items:center; }
-  main { max-width:1200px; margin:0 auto; padding:20px 24px 60px; }
-  .card { background:var(--paper); border:1px solid var(--line); border-radius:10px; padding:16px 18px; margin-bottom:16px; }
-  h2 { font-size:1.05rem; margin:0 0 4px; }
-  h3 { font-size:0.75rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); margin:18px 0 8px; }
+  .hero { background:linear-gradient(135deg, var(--rust-deep) 0%, var(--rust-dark) 100%); color:#FFF7ED; padding:28px 28px 30px; }
+  .hero .inner { max-width:1100px; margin:0 auto; }
+  .hero .kicker { color:var(--apricot); font-size:0.75rem; font-weight:600; letter-spacing:0.08em; text-transform:uppercase; }
+  .hero h2 { font-family:var(--head); font-size:1.75rem; font-weight:700; letter-spacing:-0.02em; margin:4px 0 2px; color:#fff; }
+  .hero p { margin:0; color:#FFEDD5; }
+  main { max-width:1100px; margin:0 auto; padding:24px 28px 60px; }
+  .card { background:rgba(255,255,255,0.72); backdrop-filter:blur(8px); border:1px solid rgba(255,255,255,0.85); border-radius:16px;
+          box-shadow:0 1px 2px rgba(124,45,18,0.04), 0 10px 30px rgba(124,45,18,0.06); padding:20px 24px; margin-bottom:18px; }
+  h2 { font-family:var(--head); font-size:1.125rem; font-weight:700; letter-spacing:-0.005em; margin:0 0 4px; line-height:1.35; }
+  h3 { font-size:0.72rem; text-transform:uppercase; letter-spacing:0.08em; color:var(--muted); font-weight:600; margin:16px 0 6px; }
   .desc, .muted { color:var(--muted); }
-  label { display:block; font-size:0.85rem; font-weight:600; margin:10px 0 4px; }
-  input, textarea, select { width:100%; font:inherit; padding:7px 9px; border:1px solid var(--line); border-radius:6px; background:#fff; }
-  textarea { min-height:70px; }
-  .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(160px, 1fr)); gap:10px; }
-  button { font:inherit; cursor:pointer; border-radius:6px; }
-  button.primary { background:var(--accent); color:#fff; border:0; padding:7px 14px; font-weight:600; }
+  .clip { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  label { display:block; font-size:0.85rem; font-weight:600; margin:12px 0 4px; }
+  input, textarea, select { width:100%; font:inherit; padding:8px 11px; border:1px solid var(--hair); border-radius:8px; background:#fff; color:var(--text); }
+  input:focus, textarea:focus, select:focus { outline:2px solid var(--accent-tint); border-color:var(--accent); }
+  textarea { min-height:64px; }
+  .row { display:grid; grid-template-columns:repeat(auto-fit, minmax(150px, 1fr)); gap:10px; }
+  button { font:inherit; font-size:0.875rem; font-weight:600; cursor:pointer; border-radius:8px; transition:background-color .2s, box-shadow .2s; }
+  button.primary { background:var(--accent); color:#fff; border:0; padding:8px 18px; }
   button.primary:hover { background:var(--accent-dark); }
-  button.ghost { background:none; border:1px solid var(--line); padding:5px 10px; font-size:0.85rem; }
-  button.good { background:var(--ok); color:#fff; border:0; padding:7px 14px; font-weight:600; }
-  button.bad { background:var(--bad); color:#fff; border:0; padding:7px 14px; font-weight:600; }
-  button:disabled { opacity:0.45; cursor:not-allowed; }
-  .actions { display:flex; gap:8px; margin-top:10px; flex-wrap:wrap; align-items:center; }
-  .pill { display:inline-block; font-size:0.75rem; padding:1px 8px; border-radius:999px; background:#F5EFE6; color:var(--muted); margin-right:4px; }
+  button.ghost { background:rgba(255,255,255,0.7); border:1px solid var(--hair); padding:6px 14px; color:var(--text); }
+  button.ghost:hover { background:#fff; }
+  button.good { background:var(--ok); color:#fff; border:0; padding:8px 18px; }
+  button.bad { background:var(--bad); color:#fff; border:0; padding:8px 18px; }
+  button:disabled { opacity:0.4; cursor:not-allowed; }
+  .actions { display:flex; gap:8px; margin-top:12px; flex-wrap:wrap; align-items:center; }
+  .pill { display:inline-block; font-size:0.75rem; font-weight:500; padding:2px 10px; border-radius:999px; background:rgba(124,45,18,0.07); color:var(--rust); margin-right:4px; }
   .pill.red { background:#FEE2E2; color:var(--bad); } .pill.amber { background:#FEF3C7; color:var(--warn); }
   .pill.green { background:#DCFCE7; color:var(--ok); } .pill.draft { background:#EDE9FE; color:#5B21B6; }
-  .pill.group { background:#EFF6FF; color:var(--accent-dark); }
+  .pill.group { background:var(--accent-tint); color:var(--accent-dark); }
   table { width:100%; border-collapse:collapse; font-size:0.9rem; }
-  th, td { text-align:left; padding:6px 8px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { color:var(--muted); font-weight:600; font-size:0.8rem; }
+  th, td { text-align:left; padding:7px 8px; border-bottom:1px solid rgba(124,45,18,0.08); vertical-align:top; }
+  th { color:var(--muted); font-weight:600; font-size:0.72rem; letter-spacing:0.06em; text-transform:uppercase; }
   .cols { display:grid; grid-template-columns:repeat(3, 1fr); gap:12px; }
-  .col { background:#F8F5F0; border-radius:8px; padding:10px; min-height:120px; }
-  .task { background:#fff; border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin-bottom:8px; font-size:0.88rem; }
+  .col { background:rgba(255,251,245,0.8); border:1px solid var(--hair); border-radius:12px; padding:12px; min-height:120px; }
+  .task { background:#fff; border:1px solid var(--hair); border-radius:10px; padding:9px 11px; margin-bottom:8px; font-size:0.88rem; box-shadow:0 1px 2px rgba(124,45,18,0.05); }
   .task.late { border-color:var(--bad); }
-  .notice { background:#ECFDF5; border:1px solid #A7F3D0; border-radius:8px; padding:10px 12px; margin-top:10px; }
-  .err { background:#FEF2F2; border:1px solid #FECACA; color:var(--bad); border-radius:8px; padding:8px 12px; margin-bottom:12px; }
-  .ok { background:#ECFDF5; border:1px solid #A7F3D0; color:var(--ok); border-radius:8px; padding:8px 12px; margin-bottom:12px; }
-  .ms { border-left:3px solid var(--line); padding:4px 0 4px 12px; margin:8px 0; }
+  .notice { background:#ECFDF5; border:1px solid #A7F3D0; border-radius:10px; padding:10px 14px; margin-top:12px; }
+  .err { background:#FEF2F2; border:1px solid #FECACA; color:var(--bad); border-radius:10px; padding:9px 14px; margin-bottom:14px; }
+  .ok { background:#ECFDF5; border:1px solid #A7F3D0; color:var(--ok); border-radius:10px; padding:9px 14px; margin-bottom:14px; }
+  .ms { border-left:3px solid rgba(194,65,12,0.30); padding:4px 0 4px 14px; margin:10px 0; }
   .ms.done { border-color:var(--ok); } .ms.late { border-color:var(--bad); }
-  .ref { font-size:0.82rem; color:var(--muted); border-left:3px solid #DDD6FE; padding-left:8px; margin:4px 0; }
-  .next { display:flex; gap:10px; align-items:center; flex-wrap:wrap; background:#EFF6FF; border:1px solid #BFDBFE; border-radius:8px; padding:8px 12px; margin:10px 0 4px; }
+  .ref { font-size:0.82rem; color:var(--muted); border-left:3px solid rgba(194,65,12,0.30); padding-left:10px; margin:6px 0; cursor:help; }
+  details summary { cursor:pointer; color:var(--accent-dark); font-weight:600; font-size:0.875rem; margin:10px 0 6px; }
+  .next { display:flex; gap:12px; align-items:center; flex-wrap:wrap; background:var(--accent-tint); border:1px solid #BFDBFE; border-radius:10px; padding:9px 14px; margin:12px 0 4px; }
   .next.mine { background:#ECFDF5; border-color:#A7F3D0; }
-  .track { display:flex; gap:4px; margin:10px 0 2px; flex-wrap:wrap; }
-  .track span { font-size:0.75rem; padding:3px 9px; border-radius:4px; background:#F5EFE6; color:var(--muted); }
+  .track { display:flex; gap:4px; margin:4px 0 12px; flex-wrap:wrap; }
+  .track span { font-size:0.75rem; font-weight:500; padding:3px 11px; border-radius:999px; background:rgba(124,45,18,0.06); color:var(--muted); }
   .track span.past { background:#DCFCE7; color:var(--ok); } .track span.now { background:var(--accent); color:#fff; font-weight:600; }
   .track span.stop { background:var(--bad); color:#fff; font-weight:600; }
   .pinned { border:2px solid var(--accent); }
-  .audit { font-size:0.82rem; color:var(--muted); }
+  @media (prefers-reduced-motion: no-preference) { html { scroll-behavior:smooth; } }
 </style>
 </head>
 <body>
 <header>
   <h1>Change Management Tracking</h1>
-  <span class="pill">Local demo · synthetic data</span>
   <div class="who">
     <span class="muted">Viewing as</span>
     <select id="persona" style="width:auto"></select>
@@ -79,10 +100,11 @@ AUTHORSHIP: drafted by Claude; reviewed by Connor.
     <button class="ghost" onclick="resetDemo()">Reset demo</button>
   </div>
 </header>
+<section class="hero"><div class="inner"><div class="kicker" id="hero-kicker">Technology change</div>
+  <h2 id="hero-title">Change Management Tracking</h2><p id="hero-sub">From idea to closure, in one register.</p></div></section>
 <main>
   <div id="flash"></div>
   <div id="view"></div>
-  <div class="card"><h3 style="margin-top:0">Recent activity (audit log)</h3><div id="audit" class="audit"></div></div>
 </main>
 <script>
 const $ = s => document.querySelector(s);
@@ -109,13 +131,12 @@ const statusPill = c => c.status !== "active" ? `<span class="pill red">${label(
 const SHORT = {idea_submitted:"Idea", decision_board:"Decision Board", project_board:"Project Board", quarterly_tech_board:"Quarterly Tech Board", change_management:"Change mgmt", in_delivery:"Delivery", closed:"Closed"};
 const track = c => { const i = CFG.stages.indexOf(c.stage);
   return `<div class="track">${CFG.stages.map((s, j) => `<span class="${j < i ? "past" : j === i ? (c.status === "rejected" || c.status === "returned" ? "stop" : "now") : ""}">${SHORT[s]}</span>`).join("")}</div>`; };
-const nextBox = c => !c.next ? `<div class="next"><b>${c.stage === "closed" ? "Closed." : "Rejected. No further action."}</b></div>`
-  : c.next.who === ME.name ? `<div class="next mine"><b>Your turn:</b> ${esc(c.next.action)}</div>`
+const nextBox = (c, pinned) => !c.next ? (pinned ? `<div class="next"><b>${c.stage === "closed" ? "Closed." : "Rejected. No further action."}</b></div>` : "")
+  : c.next.who === ME.name ? (pinned ? `<div class="next mine"><b>Your turn:</b> ${esc(c.next.action)}</div>` : "")
   : `<div class="next">Next step: <b>${esc(c.next.who)}</b> · ${esc(c.next.action)} <button class="primary" onclick="switchTo('${esc(c.next.who)}','${c.id}')">Switch to ${esc(c.next.who)}</button></div>`;
-const head = c => `<a id="card-${c.id}"></a>${track(c)}<h2>${esc(c.id)} · ${esc(c.title)}</h2>
-  <div class="muted"><span class="pill">${label(c.stage)}</span>${statusPill(c)}${ragPill(c.rag)}
-  <span class="pill">${esc(c.work_area)}</span><span class="pill">${label(c.type)}</span>
-  ${c.priority ? `<span class="pill">Priority: ${c.priority}</span>` : ""} Requester: ${esc(c.requester)} · Owner: ${esc(c.owner || "not set")}</div>${nextBox(c)}`;
+const head = (c, pinned) => `<a id="card-${c.id}"></a>${pinned ? track(c) : ""}<h2>${esc(c.id)} · ${esc(c.title)}</h2>
+  <div class="muted">${statusPill(c)}${ragPill(c.rag)}${["owner", "team"].includes(ME.view) ? "" : `<span class="pill">${esc(c.work_area)}</span>`}<span class="pill">${label(c.type)}</span>
+  ${c.priority ? `<span class="pill">Priority: ${c.priority}</span>` : ""}${ME.view === "approver" ? ` Requester: ${esc(c.requester)} · Owner: ${esc(c.owner || "not set")}` : ""}</div>${nextBox(c, pinned)}`;
 const risksTable = c => c.risks.length ? `<table><tr><th>Risk</th><th>Category</th><th>Likelihood</th><th>Impact</th><th>Score</th><th>Mitigation</th></tr>
   ${c.risks.map((r, i) => `<tr><td>${esc(r.risk)}</td><td>${label(r.category)}</td><td>${r.likelihood}</td><td>${r.impact}</td>
   <td><b>${c.risk_scores[i]}</b>/9</td><td>${esc(r.mitigation || "")}</td></tr>`).join("")}</table>` : `<p class="muted">No risks recorded.</p>`;
@@ -186,16 +207,15 @@ function ownerView() {
   const delivery = mine.filter(c => c.stage === "in_delivery" || (c.stage === "change_management" && c.milestones.length));
   const closed = mine.filter(c => c.stage === "closed");
   return `<div class="card"><h2>My change requests</h2><p class="desc">${needs.length} need assessment · ${waiting.length} at a board · ${plan.length} need milestones · ${delivery.length} in delivery · ${closed.length} closed</p></div>
-  ${needs.map(c => `<div class="card">${head(c)}<h3>Description</h3><p>${esc(c.description)}</p>
+  ${needs.map(c => `<div class="card">${head(c)}<p class="muted clip" title="${esc(c.description)}">${esc(c.description)}</p>
     <h3>Impact assessment ${c.ai_drafted.includes("impact_assessment") ? `<span class="pill draft">AI draft</span>` : ""}</h3>
     <textarea id="ia-${c.id}">${esc(c.impact_assessment || "")}</textarea>
-    ${c.references.map(r => `<div class="ref">Source for ${label(r.field)}: ${esc(r.source)} · “${esc(r.quote)}”</div>`).join("")}
+    ${c.references.map(r => `<div class="ref" title="“${esc(r.quote)}”">Source: ${r.source.endsWith("description") ? "request description" : esc(r.source)}</div>`).join("")}
     <h3>Risks ${c.ai_drafted.includes("risks") ? `<span class="pill draft">AI draft</span>` : ""}</h3>${risksTable(c)}
-    <div class="row"><input id="rk-${c.id}" placeholder="Add a risk"><select id="rc-${c.id}">${opts(CFG.risk_categories)}</select>
+    <details><summary>+ Add risk</summary><div class="row"><input id="rk-${c.id}" placeholder="Risk"><select id="rc-${c.id}">${opts(CFG.risk_categories)}</select>
       <select id="rl-${c.id}">${opts(["low","medium","high"], "medium")}</select><select id="ri-${c.id}">${opts(["low","medium","high"], "medium")}</select>
-      <input id="rm-${c.id}" placeholder="Mitigation"></div>
-    <div class="actions"><button class="ghost" onclick="assess('${c.id}')">Save assessment</button>
-      <button class="primary" onclick="confirmC('${c.id}')">Confirm for the board</button></div></div>`).join("")}
+      <input id="rm-${c.id}" placeholder="Mitigation"></div></details>
+    <div class="actions"><button class="primary" onclick="confirmC('${c.id}')">Confirm for the board</button></div></div>`).join("")}
   ${plan.map(c => `<div class="card">${head(c)}<p>Approved by every board. Milestones come from the ${label(c.type)} template; dates are set by rule.</p>
     <div class="actions"><button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/milestones',{},x=>x.id+' moved to delivery with '+x.milestones.length+' milestones.')">Create milestones from template</button></div></div>`).join("")}
   ${delivery.map(c => `<div class="card">${head(c)}${milestonesHtml(c, true)}
@@ -263,17 +283,20 @@ async function refresh() {
   const [render, bind] = VIEWS[ME.view];
   const f = CHANGES.find(c => c.id === FOLLOW);
   const pin = f ? `<div class="card pinned"><div class="muted" style="display:flex;justify-content:space-between">Following this request
-    <button class="ghost" onclick="unfollow()">Stop following</button></div>${head(f)}</div>` : "";
+    <button class="ghost" onclick="unfollow()">Stop following</button></div>${head(f, true)}</div>` : "";
   $("#view").innerHTML = pin + render(); if (bind) bind();
   if (SCROLL) { const a = document.querySelectorAll(`#card-${SCROLL}`); (a[1] || a[0])?.scrollIntoView({behavior: "smooth", block: "start"}); SCROLL = null; }
-  const log = (await (await fetch("/api/audit?limit=60")).json()).filter(e => e.plugin === "change").slice(0, 12);
-  $("#audit").innerHTML = log.map(e => `<div>${e.at.replace("T", " ").slice(0, 19)} · ${esc(e.actor)} · ${label(e.action)} · ${esc(e.subject_id)}</div>`).join("") || "No activity yet.";
 }
 function choose(name) {
   const p = CFG.personas.find(x => x.name === name) || CFG.personas[0];
   ME = {name: p.name, group: p.group, ...CFG.groups[p.group]};
   localStorage.setItem("cm-persona", p.name);
   $("#group").textContent = `Entra group (simulated): ${p.group}`;
+  const HERO = {requester: ["Requester", "Raise a change", "Submit an idea or change. The owner, priority and route are set for you."],
+    approver: ["Board approver", label(ME.board || ""), "Requests awaiting this board's decision, with the confirmed assessment and risks."],
+    owner: ["Change owner", "My change requests", "Assess, confirm, plan milestones and report progress."],
+    team: ["Delivery team", `${ME.work_area || ""} task board`, "Break milestones into tasks, move them on, hand work to other areas."]}[ME.view];
+  [$("#hero-kicker").textContent, $("#hero-title").textContent, $("#hero-sub").textContent] = HERO;
   flash(""); refresh();
 }
 (async () => {
