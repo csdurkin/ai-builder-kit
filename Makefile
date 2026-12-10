@@ -2,7 +2,7 @@
 PY := $(shell [ -x .venv/bin/python ] && echo .venv/bin/python || echo python3)
 export PYTHONPATH := src
 
-.PHONY: help install demo eval serve test data ask clean
+.PHONY: help install demo eval serve test data ask clean seed
 
 help:            ## list targets
 	@grep -E '^[a-z]+:.*##' Makefile | sed 's/:.*##/\t/'
@@ -27,6 +27,9 @@ test:            ## unit and parity tests
 
 data:            ## regenerate the synthetic sample data (seeded, identical every run)
 	$(PY) -m kit.synth
+
+seed:            ## load the synthetic change register (12 requests) into results/state
+	$(PY) -m kit.change.seed
 
 clean:           ## remove results, state and caches
 	rm -rf results .pytest_cache

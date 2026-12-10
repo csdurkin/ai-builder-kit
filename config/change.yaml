@@ -1,0 +1,65 @@
+# CHANGE.YAML
+# Purpose: every anchor the change register uses, in one place. Rules read these; the model may only choose from them.
+# Preliminary: owners, goals and templates are invented placeholders. Replace with enfinium's on the day.
+# SOURCE: NEW (kit)
+# Authorship: drafted by Claude; reviewed by Connor.
+
+work_areas: [IT, PMO, HR, Site]
+
+types: [new_project, change, tech_debt, technical_risk]
+
+# Stages follow the brief's "Tech Project Management" diagram, in order.
+stages: [idea_submitted, decision_board, project_board, quarterly_tech_board, change_management, in_delivery, closed]
+boards: [decision_board, project_board, quarterly_tech_board]
+
+# Owner: rule, not model. Default owner per work area; editable on the record.
+default_owners:
+  IT: Alex Morgan
+  PMO: Jordan Lee
+  HR: Priya Nair
+  Site: Morgan Hayes
+
+# Priority: impact x urgency, both picked from dropdowns on the form.
+priority_matrix:
+  high:   {high: high,   medium: high,   low: medium}
+  medium: {high: high,   medium: medium, low: low}
+  low:    {high: medium, medium: low,    low: low}
+
+# Risk score = likelihood x impact (1 to 3 each). A technical risk scoring at or above this goes to the Quarterly Tech Board.
+risk_scale: {low: 1, medium: 2, high: 3}
+risk_escalation_score: 6
+risk_categories: [operational, technical, people, data_security, financial, compliance]
+
+# Goals: a fixed list. The form shows a dropdown; the model may suggest one, never invent one.
+goals:
+  - "Company: safe, reliable operations at every site"
+  - "Company: modern, secure IT estate"
+  - "Divisional: retire unsupported spreadsheets and paper processes by Q2 2027"
+  - "Divisional: one source of truth for asset and maintenance data"
+  - "HR: simpler self-service for staff"
+  - "Site: reduce unplanned downtime"
+
+# Milestone templates per request type. Offsets in days from delivery start; dates come from here, not the model.
+milestone_templates:
+  new_project:
+    - {name: Design agreed, offset_days: 14}
+    - {name: Build complete, offset_days: 42}
+    - {name: Testing signed off, offset_days: 56}
+    - {name: Pilot, offset_days: 70}
+    - {name: Go-live, offset_days: 90}
+    - {name: Closure review, offset_days: 120}
+  change:
+    - {name: Change plan approved, offset_days: 7}
+    - {name: Change implemented, offset_days: 21}
+    - {name: Post-implementation check, offset_days: 35}
+  tech_debt:
+    - {name: Remediation plan, offset_days: 7}
+    - {name: Fix deployed, offset_days: 28}
+    - {name: Verified and closed, offset_days: 42}
+  technical_risk:
+    - {name: Risk assessed, offset_days: 3}
+    - {name: Mitigation in place, offset_days: 21}
+    - {name: Residual risk accepted, offset_days: 35}
+
+# RAG: red if any open milestone or task is overdue; amber if one is due within this many days and not started.
+amber_window_days: 14
