@@ -175,10 +175,10 @@ function bindRequester() {
 
 // APPROVER
 function approverView() {
-  const queue = CHANGES.filter(c => c.stage === ME.board && c.status === "active");
+  const queue = CHANGES.filter(c => c.stage === ME.board && c.status === "active" && c.ready_for_board);   // only what the owner has confirmed
   const decided = CHANGES.flatMap(c => c.approvals.filter(a => a.board === ME.board).map(a => ({...a, c})));
   const title = id => (CHANGES.find(c => c.id === id) || {}).title || "";
-  return `<div class="card"><h2>${label(ME.board)}: decisions awaiting</h2><p class="desc">${queue.length} request(s). Approval needs an assessment the owner has confirmed.</p></div>
+  return `<div class="card"><h2>${label(ME.board)}: decisions awaiting</h2><p class="desc">${queue.length} request(s), each confirmed by its owner and approved at every earlier board.</p></div>
   ${queue.map(c => `<div class="card">${head(c)}
     <h3>Description</h3><p>${esc(c.description)}</p>
     <h3>Impact assessment ${c.ai_drafted.includes("impact_assessment") ? `<span class="pill draft">AI draft, unconfirmed</span>` : ""}</h3>
