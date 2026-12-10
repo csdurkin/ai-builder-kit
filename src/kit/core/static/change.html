@@ -228,8 +228,8 @@ function ownerView() {
       <select id="rl-${c.id}">${opts(["low","medium","high"], "medium")}</select><select id="ri-${c.id}">${opts(["low","medium","high"], "medium")}</select>
       <input id="rm-${c.id}" placeholder="Mitigation"></div></details>
     <div class="actions"><button class="primary" onclick="confirmC('${c.id}')">Confirm for the board</button></div></div>`).join("")}
-  ${plan.map(c => `<div class="card">${head(c)}<p>Approved by every board. Milestones come from the ${label(c.type)} template; dates are set by rule.</p>
-    <div class="actions"><button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/milestones',{},x=>x.id+' moved to delivery with '+x.milestones.length+' milestones.')">Create milestones from template</button></div></div>`).join("")}
+  ${plan.map(c => `<div class="card">${head(c)}<p>Approved by every board. The AI proposes milestones and tasks from the ${label(c.type)} template; dates are set by rule. The team can then edit them.</p>
+    <div class="actions"><button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/milestones',{},x=>x.id+' moved to delivery: '+x.milestones.length+' milestones proposed, with tasks for the team.')">Propose milestones and tasks</button></div></div>`).join("")}
   ${delivery.map(c => `<div class="card">${head(c)}${milestonesHtml(c, true)}
     ${c.milestones.every(m => m.status === "done") ? `<h3>Closeout review</h3><textarea id="co-${c.id}" placeholder="Outcomes, lessons learned"></textarea>
       <div class="actions"><button class="primary" onclick="act('POST','/api/cm/changes/${c.id}/close',{closeout_review:$('#co-${c.id}').value},x=>x.id+' closed.')">Close request</button></div>` : ""}
@@ -237,16 +237,29 @@ function ownerView() {
   ${waiting.length ? `<div class="card"><h2>Waiting at a board</h2>${waiting.map(c => `<div>${c.id} · ${esc(c.title)} · ${label(c.stage)}</div>`).join("")}</div>` : ""}
   ${closed.length ? `<div class="card"><h2>Closed</h2>${closed.map(c => `<div>${c.id} · ${esc(c.title)} · closed ${c.closed_at}<div class="muted">${esc(c.closeout_review || "")}</div></div>`).join("")}</div>` : ""}`;
 }
-function milestonesHtml(c, owner) {
-  return `<h3>Milestones</h3>${c.milestones.map((m, i) => {
+function milestonesHtml(c, mode) {      // mode: true = owner, "team" = team editing, false = read only
+  const owner = mode === true, team = mode === "team";
+  return `<h3>Milestones (goal posts) and tasks</h3>${c.milestones.map((m, i) => {
     const late = m.status !== "done" && m.due < today;
-    return `<div class="ms ${m.status === "done" ? "done" : late ? "late" : ""}"><b>${esc(m.name)}</b> · due ${m.due} · ${label(m.status)}
-      ${m.stakeholders_notified ? `<span class="pill green">Stakeholders notified</span>` : ""}${late ? `<span class="pill red">Overdue</span>` : ""}
-      ${m.tasks.map(t => `<div class="muted">• ${esc(t.title)} · ${esc(t.assignee)} (${t.work_area}) · due ${t.due} · ${label(t.status)}</div>`).join("")}
+    return `<div class="ms ${m.status === "done" ? "done" : late ? "late" : ""}">
+      ${team && m.status !== "done" ? `<div class="actions" style="margin-top:0"><input id="mn-${c.id}-${i}" value="${esc(m.name)}" style="max-width:420px">
+        <button class="ghost" onclick="editMs('${c.id}',${i})">Save name</button><button class="ghost" onclick="removeMs('${c.id}',${i})">Remove</button></div>` : `<b>${esc(m.name)}</b>`}
+      <span class="muted">due ${m.due} · ${label(m.status)}</span>
+      ${m.ai_drafted ? `<span class="pill draft">AI proposed</span>` : ""}${m.stakeholders_notified ? `<span class="pill green">Stakeholders notified</span>` : ""}${late ? `<span class="pill red">Overdue</span>` : ""}
+      ${m.done_when ? `<div class="muted">Done when: ${esc(m.done_when)}</div>` : ""}
+      ${m.tasks.map((t, ti) => `<div class="muted">• ${esc(t.title)} · ${esc(t.assignee)} (${t.work_area}) · due ${t.due} · ${label(t.status)}${t.suggested ? ` <span class="pill draft">AI suggested</span>` : ""}
+        ${team && t.work_area === ME.work_area && t.status !== "done" ? ` <button class="ghost" style="padding:1px 8px" onclick="moveTask('${c.id}',${i},${ti},{remove:true})">Remove</button>` : ""}</div>`).join("")}
       ${owner && m.status !== "done" ? `<div class="actions"><input id="ev-${c.id}-${i}" placeholder="Readiness evidence, e.g. test sign-off" style="max-width:380px">
         <button class="ghost" onclick="done('${c.id}',${i})">Mark done and notify</button></div>` : ""}</div>`;
-  }).join("")}`;
+  }).join("")}
+  ${team ? `<details><summary>+ Add milestone</summary><div class="row"><input id="nm-${c.id}" placeholder="Milestone (an outcome)">
+    <input id="nw-${c.id}" placeholder="Done when…"><input id="nd-${c.id}" type="date"></div>
+    <div class="actions"><button class="primary" onclick="addMs('${c.id}')">Add milestone</button></div></details>` : ""}`;
 }
+window.editMs = (id, i) => act("PATCH", `/api/cm/changes/${id}/milestones/${i}`, {name: $(`#mn-${id}-${i}`).value}, () => "Milestone renamed.");
+window.removeMs = (id, i) => act("PATCH", `/api/cm/changes/${id}/milestones/${i}`, {remove: true}, () => "Milestone removed.");
+window.addMs = id => act("POST", `/api/cm/changes/${id}/milestones/add`, {name: $(`#nm-${id}`).value, done_when: $(`#nw-${id}`).value || null,
+  due: $(`#nd-${id}`).value || null}, () => "Milestone added.");
 window.assess = id => {
   const c = CHANGES.find(x => x.id === id), risk = $(`#rk-${id}`).value.trim();
   const risks = [...c.risks, ...(risk ? [{risk, category: $(`#rc-${id}`).value, likelihood: $(`#rl-${id}`).value, impact: $(`#ri-${id}`).value, mitigation: $(`#rm-${id}`).value || null}] : [])];
@@ -316,7 +329,7 @@ function teamView() {
   return `<div class="card"><h2>${area} team: task board</h2><p class="desc">Tasks assigned to ${area}, across every change. Handing a task to another area moves it to their board.</p>
     <div class="cols"><div class="col"><h3 style="margin-top:0">Not started</h3>${col("not_started")}</div>
     <div class="col"><h3 style="margin-top:0">In progress</h3>${col("in_progress")}</div><div class="col"><h3 style="margin-top:0">Done</h3>${col("done")}</div></div></div>
-  ${mine.map(c => `<div class="card">${head(c)}${milestonesHtml(c, false)}
+  ${mine.map(c => `<div class="card">${head(c)}${milestonesHtml(c, "team")}
     <h3>Break a milestone into tasks</h3><div class="row"><select id="tm-${c.id}">${c.milestones.map((m, i) => m.status !== "done" ? `<option value="${i}">${esc(m.name)}</option>` : "").join("")}</select>
     <input id="tt-${c.id}" placeholder="Task"><input id="ta-${c.id}" placeholder="Assignee (default: you)"><input id="td-${c.id}" type="date"></div>
     <div class="actions"><button class="primary" onclick="addTask('${c.id}')">Add task</button></div></div>`).join("")}`;

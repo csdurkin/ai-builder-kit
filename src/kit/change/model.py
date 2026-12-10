@@ -68,12 +68,15 @@ class Task(BaseModel):
     work_area: WorkArea                          # can differ from the request's area: that is a hand-off
     due: date
     status: Progress = "not_started"
+    suggested: bool = False                      # proposed by the AI; the team keeps, edits or removes it
 
 
 class Milestone(BaseModel):
     name: str
     owner: str
     due: date
+    done_when: str | None = None                 # the goal post: how we know it is reached
+    ai_drafted: bool = False                     # wording proposed by the AI, not yet edited by the team
     status: Progress = "not_started"
     readiness_evidence: list[str] = []
     stakeholders_notified: bool = False

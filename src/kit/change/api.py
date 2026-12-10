@@ -11,7 +11,9 @@
 #   POST /api/cm/changes/<id>/assess          owner writes or edits the assessment and risks
 #   POST /api/cm/changes/<id>/confirm         owner confirms AI-drafted fields
 #   POST /api/cm/changes/<id>/decision        board approves, returns or rejects
-#   POST /api/cm/changes/<id>/milestones      owner creates milestones from the template
+#   POST /api/cm/changes/<id>/milestones      owner asks the AI to propose milestones and tasks from the template
+#   POST /api/cm/changes/<id>/milestones/add  team or owner adds a milestone
+#   PATCH /api/cm/changes/<id>/milestones/<n> team or owner renames or removes a milestone
 #   POST /api/cm/changes/<id>/milestones/<n>/done   owner marks a milestone done; returns the stakeholder notice
 #   POST /api/cm/changes/<id>/tasks           team adds a task to a milestone
 #   PATCH /api/cm/changes/<id>/tasks          team moves or reassigns a task (reassigning is the hand-off)
@@ -222,9 +224,53 @@ def make_blueprint(get_store, get_audit, get_ctx=None) -> Blueprint:
         cr = load(cid)
         if cr.stage != "change_management":
             raise ValueError("Milestones are set once the request reaches change management")
-        cr.milestones = milestones_from_template(cr, start=date.today())
+        tailored = False
+        if get_ctx:
+            from kit.change import draft as drafter
+            tailored = drafter.propose_milestones(cr, get_ctx(drafter), date.today())
+        else:
+            cr.milestones = milestones_from_template(cr, start=date.today())
         cr.stage = "in_delivery"
-        return jsonify(save(cr, user["name"], "milestones_created", {"count": len(cr.milestones)}))
+        return jsonify(save(cr, "ai" if tailored else user["name"], "milestones_proposed",
+                            {"count": len(cr.milestones), "ai_tailored": tailored}))
+
+    def require_team_or_owner(cr: ChangeRequest) -> dict:
+        user = current_user()
+        if user["view"] == "owner" and user["name"] == cr.owner:
+            return user
+        if user["view"] == "team" and user.get("work_area") in (cr.work_area, "IT" if cr.work_area == "PMO" else None):
+            return user
+        raise Denied(f"{user['name']} may not change this plan.")
+
+    @bp.post("/api/cm/changes/<cid>/milestones/add")
+    def add_milestone(cid):
+        cr = load(cid)
+        user = require_team_or_owner(cr)
+        body = request.get_json(silent=True) or {}
+        from kit.change.model import Milestone
+        m = Milestone(name=body.get("name") or "", owner=cr.owner, due=body.get("due"), done_when=body.get("done_when"))
+        if not m.name.strip():
+            raise ValueError("Give the milestone a name")
+        cr.milestones.append(m)
+        cr.milestones.sort(key=lambda x: x.due)
+        return jsonify(save(cr, user["name"], "milestone_added", {"milestone": m.name}))
+
+    @bp.patch("/api/cm/changes/<cid>/milestones/<int:n>")
+    def edit_milestone(cid, n):
+        cr = load(cid)
+        user = require_team_or_owner(cr)
+        body = request.get_json(silent=True) or {}
+        m = cr.milestones[n]
+        if body.get("remove"):
+            if m.status == "done":
+                raise ValueError("A completed milestone cannot be removed")
+            cr.milestones.pop(n)
+            return jsonify(save(cr, user["name"], "milestone_removed", {"milestone": m.name}))
+        for k in ("name", "done_when"):
+            if body.get(k):
+                setattr(m, k, body[k])
+        m.ai_drafted = False
+        return jsonify(save(cr, user["name"], "milestone_edited", {"milestone": m.name}))
 
     @bp.post("/api/cm/changes/<cid>/milestones/<int:n>/done")
     def milestone_done(cid, n):
@@ -259,10 +305,15 @@ def make_blueprint(get_store, get_audit, get_ctx=None) -> Blueprint:
         user = require("team")
         cr = load(cid)
         body = request.get_json(silent=True) or {}
-        t = cr.milestones[int(body["milestone"])].tasks[int(body["task"])]
+        tasks = cr.milestones[int(body["milestone"])].tasks
+        t = tasks[int(body["task"])]
         if t.work_area != user["work_area"]:
             raise Denied(f"This task belongs to {t.work_area}")
         detail = {"task": t.title}
+        if body.get("remove"):
+            tasks.remove(t)
+            return jsonify(save(cr, user["name"], "task_removed", detail))
+        t.suggested = False
         if body.get("status"):
             t.status = body["status"]
             detail["status"] = t.status

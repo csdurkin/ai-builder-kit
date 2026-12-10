@@ -1,6 +1,6 @@
 # Demo walk-through: one request from idea to first milestone
 
-Example: **Digital visitor sign-in for the site gatehouse** (synthetic). Offline, the AI step uses a fixed reply behind
+Example: **Digital visitor sign-in for the site gatehouse** (synthetic). The AI steps are 1 (assessment and risks) and 6 (milestones and tasks). Offline, the AI step uses a fixed reply behind
 the same model interface the live call uses (`src/kit/change/draft.py`); with an Azure OpenAI key the same code calls the model.
 
 Before starting: click **Reset demo** in the header.
@@ -12,11 +12,11 @@ Before starting: click **Reset demo** in the header.
 | 3 | 3 · Decision Board approver | **Approve** | Notes: Proceed to scoping. | Approve was blocked before step 2. Return and reject need a reason |
 | 4 | 4 · Project Board approver | **Approve** | Notes: Budget agreed; tablets from existing IT stock. | Decisions build up on the record |
 | 5 | 5 · Quarterly Tech Board approver | **Approve** | Notes: Schedule for Q1. | Request moves to change management |
-| 6 | 2 · IT owner | **Create milestones from template** | None | Milestone names from the new-project template; dates **by rule**, not by the model |
-| 7 | 6 · IT team member | Under "Break a milestone into tasks", add two tasks to **Design agreed** | Task 1: Agree retention period with the data protection lead (any date this month). Task 2: Mount tablet at the gatehouse (any date this month) | Teams break milestones into tasks themselves |
-| 8 | 6 · IT team member | On the task board, set task 1 to **Done**; on task 2 choose **Hand to… Site** | None | Hand-off to another work area |
-| 9 | 6 · Site team member | Set "Mount tablet at the gatehouse" to **Done** | None | The handed task is on Site's board |
-| 10 | 2 · IT owner | On **Design agreed**, enter evidence, click **Mark done and notify** | Evidence: Sign-in fields and retention period approved by the HSE and data protection leads | Stakeholder notice built from a fixed template (Power Automate to Teams or Outlook in production) |
+| 6 | 2 · IT owner | **Propose milestones and tasks** | None | The AI tailors the template: six milestones (goal posts, each with "done when") and suggested tasks, each given to the best-placed area (IT, HR, Site). Dates come **by rule**, not from the model. Next step points to the Site team |
+| 7 | 6 · Site team member (press **Switch**) | On the task board, set "Agree sign-in fields with the HSE lead" to **Done**. Then on "Print the fallback visitor list" choose **Hand to… IT** | None | Work passed between areas; it now sits on IT's board |
+| 8 | 6 · IT team member | Set "Agree the retention period with the data protection lead" to **Done**. Optionally rename a milestone or open **+ Add milestone** | Optional milestone: Data protection impact assessment signed (any date this month) | Teams own the plan: AI proposals are marked until a person edits them |
+| 9 | 2 · IT owner | On the first milestone, enter evidence, click **Mark done and notify** | Evidence: Sign-in fields and retention period approved by the HSE and data protection leads | Stakeholder notice built from a fixed template (Power Automate to Teams or Outlook in production) |
+| 10 | 7 · Leadership overview | Click the new request's row | None | Every request: tiles, pipeline, RAG, overdue, decisions; the row opens the full record and its audit history |
 
 ## Talking points
 

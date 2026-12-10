@@ -15,7 +15,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from kit.change.model import ChangeRequest, Reference, Risk, config
+from datetime import date, timedelta
+
+from kit.change.model import ChangeRequest, Reference, Risk, Task, config, milestones_from_template
 from kit.core.grounding import quote_score
 from kit.core.structured import generate
 
@@ -80,6 +82,48 @@ def draft(cr: ChangeRequest, ctx) -> list[str]:
     return dropped
 
 
+# MILESTONES: the AI tailors the template; it may not add or drop a slot, and it never sets dates
+class PlannedTask(BaseModel):
+    title: str
+    work_area: Literal["IT", "HR", "Site"]          # the area best placed to do it: cross-area work is a hand-off
+
+
+class PlannedMilestone(BaseModel):
+    slot: int
+    name: str
+    done_when: str
+    tasks: list[PlannedTask] = Field(min_length=1, max_length=3)
+
+
+class Plan(BaseModel):
+    milestones: list[PlannedMilestone]
+
+
+def propose_milestones(cr: ChangeRequest, ctx, start: date) -> bool:
+    """Fill cr.milestones from the template, with AI-tailored names, goal posts and suggested tasks.
+    Returns False (plain template kept) if the reply does not match the template's slots."""
+    base = milestones_from_template(cr, start)
+    slots = "\n".join(f"{i}. {m.name} (due {m.due})" for i, m in enumerate(base))
+    system = ("You tailor a fixed milestone template to one technology change request. For every slot give: a specific "
+              "milestone name (an outcome, not an activity), 'done_when' (one checkable sentence) and one to three tasks "
+              "(activities that reach it), each with the work area best placed to do it (IT, HR or Site). "
+              "Keep every slot, in order, and add none. Do not give dates.")
+    user = f"{request_text(cr)}\nAssessment:\n{cr.impact_assessment or ''}\nTemplate slots:\n{slots}"
+    cr.milestones = base
+    try:
+        plan, _ = generate(ctx, system, user, Plan)
+    except ValueError:
+        return False
+    if sorted(p.slot for p in plan.milestones) != list(range(len(base))):
+        return False
+    for p in plan.milestones:
+        m = base[p.slot]
+        m.name, m.done_when, m.ai_drafted = p.name, p.done_when, True
+        m.tasks = [Task(title=t.title, assignee=f"{t.work_area} team member", work_area=t.work_area,
+                        due=m.due - timedelta(days=3), suggested=True) for t in p.tasks]
+    return True
+
+
 # MOCK MODEL: scripted reply for the walk-through; a plain draft otherwise
 # SOURCE: NEW (kit)
 SCRIPTED = {
@@ -100,8 +144,34 @@ SCRIPTED = {
 }
 
 
+SCRIPTED_PLAN = [
+    ("Sign-in fields and retention period agreed", "HSE and the data protection lead have signed off the fields and the retention period.",
+     [("Agree sign-in fields with the HSE lead", "Site"), ("Agree the retention period with the data protection lead", "IT")]),
+    ("Tablet sign-in built and linked to induction records", "A test visitor can sign in and their induction status shows.",
+     [("Configure the sign-in app", "IT"), ("Connect it to the induction records", "HR")]),
+    ("Evacuation list tested", "A drill produces a complete on-site list within two minutes.",
+     [("Run an evacuation drill with the gatehouse team", "Site"), ("Print the fallback visitor list", "Site")]),
+    ("Pilot live at one gatehouse", "Two weeks of sign-ins with no paper book in use.",
+     [("Mount the tablet at the gatehouse", "Site"), ("Train each gatehouse shift", "Site")]),
+    ("Live at all gatehouses", "Paper visitor books withdrawn at every site.", [("Roll out to remaining gatehouses", "IT")]),
+    ("Closure review", "Closeout review written and lessons shared.", [("Collect feedback from gatehouse staff", "Site")]),
+]
+
+
 def mock_reply(system: str, user: str) -> str:
-    if "visitor" in user.lower() and "gatehouse" in user.lower():
+    walk = "visitor" in user.lower() and "gatehouse" in user.lower()
+    if "Template slots:" in user:
+        area = user.split("Work area: ", 1)[-1].split("\n", 1)[0]
+        area = area if area in ("IT", "HR", "Site") else "IT"
+        slots = [ln.split(". ", 1)[1].rsplit(" (due", 1)[0] for ln in user.split("Template slots:\n", 1)[1].splitlines() if ". " in ln]
+        if walk and len(slots) == len(SCRIPTED_PLAN):
+            plan = [{"slot": i, "name": n, "done_when": d, "tasks": [{"title": a, "work_area": w} for a, w in t]}
+                    for i, (n, d, t) in enumerate(SCRIPTED_PLAN)]
+        else:
+            plan = [{"slot": i, "name": n, "done_when": f"{n}: confirmed by the owner.", "tasks": [{"title": f"Plan the work for: {n}", "work_area": area}]}
+                    for i, n in enumerate(slots)]
+        return json.dumps({"milestones": plan})
+    if walk:
         return json.dumps(SCRIPTED)
     desc = user.split("Description: ", 1)[-1].split("\n", 1)[0]
     first = desc.split(".")[0].strip()
