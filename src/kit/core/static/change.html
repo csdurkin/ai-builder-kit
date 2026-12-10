@@ -244,11 +244,11 @@ function ownerView() {
   ${closed.length ? `<div class="card"><h2>Closed</h2>${closed.map(c => `<div>${c.id} · ${esc(c.title)} · closed ${c.closed_at}<div class="muted">${esc(c.closeout_review || "")}</div></div>`).join("")}</div>` : ""}`;
 }
 function milestonesHtml(c, mode) {      // mode: true = owner, "team" = team editing, false = read only
-  const owner = mode === true, team = mode === "team";
+  const owner = mode === true, team = mode === "team", edit = owner || team;   // owner and team can both edit the AI's proposal
   return `<h3>Milestones (goal posts) and tasks</h3>${c.milestones.map((m, i) => {
     const late = m.status !== "done" && m.due < today;
     return `<div class="ms ${m.status === "done" ? "done" : late ? "late" : ""}">
-      ${team && m.status !== "done" ? `<div class="actions" style="margin-top:0"><input id="mn-${c.id}-${i}" value="${esc(m.name)}" style="max-width:420px">
+      ${edit && m.status !== "done" ? `<div class="actions" style="margin-top:0"><input id="mn-${c.id}-${i}" value="${esc(m.name)}" style="max-width:420px">
         <button class="ghost" onclick="editMs('${c.id}',${i})">Save name</button><button class="ghost" onclick="removeMs('${c.id}',${i})">Remove</button></div>` : `<b>${esc(m.name)}</b>`}
       <span class="muted">due ${m.due} · ${label(m.status)}</span>
       ${m.ai_drafted ? `<span class="pill draft">AI proposed</span>` : ""}${m.stakeholders_notified ? `<span class="pill green">Stakeholders notified</span>` : ""}${late ? `<span class="pill red">Overdue</span>` : ""}
@@ -258,7 +258,7 @@ function milestonesHtml(c, mode) {      // mode: true = owner, "team" = team edi
       ${owner && m.status !== "done" ? `<div class="actions"><input id="ev-${c.id}-${i}" placeholder="Readiness evidence, e.g. test sign-off" style="max-width:380px">
         <button class="ghost" onclick="done('${c.id}',${i})">Mark done and notify</button></div>` : ""}</div>`;
   }).join("")}
-  ${team ? `<details><summary>+ Add milestone</summary><div class="row"><input id="nm-${c.id}" placeholder="Milestone (an outcome)">
+  ${edit ? `<details><summary>+ Add milestone</summary><div class="row"><input id="nm-${c.id}" placeholder="Milestone (an outcome)">
     <input id="nw-${c.id}" placeholder="Done when…"><input id="nd-${c.id}" type="date"></div>
     <div class="actions"><button class="primary" onclick="addMs('${c.id}')">Add milestone</button></div></details>` : ""}`;
 }
