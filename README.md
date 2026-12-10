@@ -1,3 +1,25 @@
+# Change Management Tracking (branch `change-register`)
+
+Built on 10 Dec 2026 for the enfinium brief "Change Management Tracking": automate the tracking of technology projects.
+
+| Run | Command |
+|---|---|
+| Load 12 synthetic requests | `make seed` |
+| Start the app | `make serve`, then http://localhost:5001 |
+| Tests | `make test` |
+
+| Part | Where |
+|---|---|
+| Data model and rules | `src/kit/change/model.py` |
+| Anchors: stages, owners, goals, milestone templates, Entra-style roles | `config/change.yaml` |
+| API routes with role checks | `src/kit/change/api.py` |
+| Page: requester, approver, owner, team views | `src/kit/core/static/change.html` |
+| Seed data (synthetic, fictional names) | `src/kit/change/seed.py` |
+| Shared core (server, store, audit log, model providers, grounding) | `src/kit/core/` |
+| Pre-built plugins not used today | `archive/` |
+
+---
+
 # ai-builder-kit
 
 **Prepared in advance.** This kit was built before the hackathon so the two-hour build window can go on the actual problem, not on plumbing. Code was drafted by Claude and reviewed by Connor. Reused and adapted sections name their source in a `# SOURCE:` comment; see [docs/SOURCES.md](docs/SOURCES.md).

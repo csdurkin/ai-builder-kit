@@ -32,6 +32,8 @@ from collections import defaultdict, deque
 from datetime import datetime, timezone
 from pathlib import Path
 
+from types import SimpleNamespace
+
 from flask import Flask, jsonify, request, send_from_directory
 from pydantic import ValidationError
 from werkzeug.utils import secure_filename
@@ -43,6 +45,9 @@ from .plugin import cases_path, discover, make_context, reload_corpus
 from .retrieval import retrieve_scored, split_query
 
 STATIC = Path(__file__).with_name("static")
+# CORE: stands in for a plugin when none is installed, so the store, audit log and model client still work.
+# SOURCE: NEW (kit)
+CORE = SimpleNamespace(NAME="core", mock_reply=lambda system, user: "{}")
 
 # CONSTANTS
 # SOURCE: REUSED FROM csdurkin/AIEngineering_PythonAzureOpenAI_DockerK8s_LLMEvalHarness@6430b5b
@@ -108,9 +113,6 @@ def create_app(settings: Settings | None = None) -> Flask:
     def page():                                                 # the hackathon app is the front door
         return send_from_directory(STATIC, "change.html")
 
-    @app.get("/kit")
-    def kit_page():                                             # the original plugin playground
-        return send_from_directory(STATIC, "index.html")
 
     @app.get("/static/<path:name>")
     def static_file(name):
@@ -208,7 +210,7 @@ def create_app(settings: Settings | None = None) -> Flask:
         question = str(data.get("question", "")).strip()
         if not question:
             return jsonify({"err": "Question must be non-empty text."}), 400
-        any_plugin = next(iter(plugins.values()))
+        any_plugin = next(iter(plugins.values()), CORE)
         ctx = make_context(settings, any_plugin)
         return jsonify({"question": question, "query": split_query(question),
                         "retrieval": retrieve_scored(question, ctx.corpus)})
@@ -228,21 +230,21 @@ def create_app(settings: Settings | None = None) -> Flask:
         f.save(folder / name)
         reload_corpus()
         rel = (folder / name).relative_to(ROOT) if (folder / name).is_relative_to(ROOT) else folder / name
-        make_context(settings, next(iter(plugins.values()))).audit.append(
+        make_context(settings, next(iter(plugins.values()), CORE)).audit.append(
             "user", "upload", "core", name, {"path": str(rel)})
         return jsonify({"path": str(rel), "name": name})
 
     # AUDIT
     @app.get("/api/audit")
     def audit():
-        ctx = make_context(settings, next(iter(plugins.values())))
+        ctx = make_context(settings, next(iter(plugins.values()), CORE))
         limit = request.args.get("limit", type=int) or 200
         return jsonify(list(reversed(ctx.audit.read(request.args.get("subject_id"), limit))))
 
     # CHANGE REGISTER: routes for the Change Management Tracking brief (src/kit/change/api.py)
     # SOURCE: NEW (kit)
     from kit.change.api import make_blueprint
-    _ctx = lambda: make_context(settings, next(iter(plugins.values())))      # noqa: E731
+    _ctx = lambda: make_context(settings, next(iter(plugins.values()), CORE))      # noqa: E731
     app.register_blueprint(make_blueprint(lambda: _ctx().store, lambda: _ctx().audit))
 
     # OPENAPI
