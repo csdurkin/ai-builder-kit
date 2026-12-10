@@ -225,7 +225,7 @@ def make_blueprint(get_store, get_audit) -> Blueprint:
             detail["status"] = t.status
         if body.get("work_area") and body["work_area"] != t.work_area:
             detail["handed_from"], t.work_area = t.work_area, body["work_area"]
-            t.assignee = body.get("assignee") or f"{t.work_area} team"
+            t.assignee = body.get("assignee") or f"{t.work_area} team member"
             detail["handed_to"] = t.work_area
         Task.model_validate(t.model_dump())
         return jsonify(save(cr, user["name"], "task_updated", detail))

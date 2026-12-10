@@ -14,10 +14,10 @@ boards: [decision_board, project_board, quarterly_tech_board]
 
 # Owner: rule, not model. Default owner per work area; editable on the record.
 default_owners:
-  IT: Alex Morgan
-  PMO: Alex Morgan
-  HR: Priya Nair
-  Site: Morgan Hayes
+  IT: IT owner
+  PMO: IT owner
+  HR: HR owner
+  Site: Site owner
 
 # Priority: impact x urgency, both picked from dropdowns on the form.
 priority_matrix:
@@ -76,18 +76,18 @@ groups:
   CM-Team-HR:                       {view: team, work_area: HR}
   CM-Team-Site:                     {view: team, work_area: Site}
 
-# Demo personas (fictional). One group each, to keep the demo clear.
+# Demo personas, named by role. One group each, to keep the demo clear.
 personas:
-  - {name: Chris Walker,  group: CM-Requesters}
-  - {name: Jordan Lee,    group: CM-Approvers-DecisionBoard}
-  - {name: Casey Brown,   group: CM-Approvers-ProjectBoard}
-  - {name: Robin Clarke,  group: CM-Approvers-QuarterlyTechBoard}
-  - {name: Alex Morgan,   group: CM-Owners}
-  - {name: Priya Nair,    group: CM-Owners}
-  - {name: Morgan Hayes,  group: CM-Owners}
-  - {name: Taylor Reid,   group: CM-Team-IT}
-  - {name: Jo Hart,       group: CM-Team-HR}
-  - {name: Lee Evans,     group: CM-Team-Site}
+  - {name: Requester,  group: CM-Requesters}
+  - {name: Decision Board approver,    group: CM-Approvers-DecisionBoard}
+  - {name: Project Board approver,   group: CM-Approvers-ProjectBoard}
+  - {name: Quarterly Tech Board approver,  group: CM-Approvers-QuarterlyTechBoard}
+  - {name: IT owner,   group: CM-Owners}
+  - {name: HR owner,    group: CM-Owners}
+  - {name: Site owner,  group: CM-Owners}
+  - {name: IT team member,   group: CM-Team-IT}
+  - {name: HR team member,       group: CM-Team-HR}
+  - {name: Site team member,     group: CM-Team-Site}
 
 # Stakeholder notice, sent when a milestone is marked done. Fixed template: no model involved.
 milestone_notice: >-
