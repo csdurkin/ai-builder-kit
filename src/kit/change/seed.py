@@ -57,7 +57,7 @@ def build(today: date | None = None) -> list[ChangeRequest]:
         impact_assessment="Affects everyone who raises a technology request, and the IT and PMO teams who triage them.",
         risks=[Risk(risk="Staff keep emailing requests", category="people", likelihood="high", impact="medium",
                     mitigation="Auto-reply to the old mailbox pointing to the form")],
-        confirmed_by="PMO owner", approvals=[ok("decision_board", "Project Board approver", -6, "Proceed to scoping")],
+        confirmed_by="PMO owner", approvals=[ok("decision_board", "Decision Board approver", -6, "Proceed to scoping")],
         created_at=d(-20))
 
     # 4. In delivery, RED: pilot milestone and one task overdue (the worked example)
